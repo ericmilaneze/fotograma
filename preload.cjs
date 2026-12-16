@@ -4,7 +4,12 @@ contextBridge.exposeInMainWorld("fotograma", {
   choose: (id) => ipcRenderer.invoke("choose", id),
   captureHidden: (hide) => ipcRenderer.send("capture-hidden", hide),
   selectArea: () => ipcRenderer.invoke("select-area"),
-  controls: () => ipcRenderer.invoke("controls"),
+  controls: (crop) => ipcRenderer.invoke("controls", crop),
+  clock: (seconds, paused) => ipcRenderer.send("record-time", seconds, paused),
+  onPause: (callback) => {
+    ipcRenderer.removeAllListeners("pause-recording");
+    if (callback) ipcRenderer.on("pause-recording", () => callback());
+  },
   onStop: (callback) => {
     ipcRenderer.removeAllListeners("stop-recording");
     if (callback) ipcRenderer.on("stop-recording", () => callback());

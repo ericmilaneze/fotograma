@@ -18,7 +18,10 @@ Launch without a file to try the sailboat example. Use the language menu in the 
 1. Click **Record screen** and choose a screen or a window. In Chrome or Edge, use the browser's sharing picker.
 2. In the Windows app, choosing a screen opens a crosshair on that monitor. Drag to select a rectangle, or press Esc to return to the preview. **Select area on screen** lets you try again. For windows and browsers, drag directly on the still preview. **Full area** resets the crop. The dimensions show the GIF output size.
 3. Leave **Until I stop** selected for manual recording, or choose a timer of 3, 5, 10 or 15 seconds. Click **Start recording**. You have two seconds to switch to the content. The Windows app minimizes automatically. In a browser, move the editor outside the recorded area.
-4. On Windows, press **Ctrl+Shift+F9** or click the Fotograma icon in the system tray to finish without bringing the editor into the recording. If the shortcut is already in use, use the tray icon. In either version, you can return to the editor and click **Stop and edit**. Review the frames and click **Save GIF**. Cancel or press Esc in the recording dialog to discard the take.
+4. On Windows, drag the floating timer by its grip. Click **Pause** and **Resume** to skip a stretch of time. **Stop** opens the captured frames for editing, even while paused. You can also press **Ctrl+Shift+F9** or click the Fotograma icon in the system tray. In the browser, use **Pause**, **Resume** and **Stop and edit** in the recording dialog.
+5. Review the frames and click **Save GIF**. To discard a take while recording, return to the recording dialog and click **Cancel** or press Esc.
+
+The floating toolbar appears when the first frame is captured. Its timer and the optional recording limit both exclude pauses. Fotograma places the toolbar outside the selected screen area when space allows, then tries another monitor. It also requests Windows capture exclusion for the toolbar before showing it. The browser edition has no separate toolbar.
 
 The selected source is shared locally from preview until you finish or cancel. Only the cropped frames enter the editor. Recording is silent and starts at 10 frames per second. Large selections scale down proportionally to fit 1280 × 720. For long takes, Fotograma keeps every other frame and halves the sampling rate each time it reaches 150 million pixels or 1,200 frames. Playback keeps the elapsed time, but brief movements can disappear. Keep the source window open and at the same size. If the capture dimensions change, recording stops.
 
@@ -72,13 +75,15 @@ Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `np
 To run one suite, run `npm run build` first, then choose a command below.
 
 - `node test-desktop.cjs` checks the displayed version against the package, opening, zoom, filtering, frame selection, editing, export and reopening. The shortcut `npm test` also rebuilds the HTML.
-- `node test-record.cjs` captures a two-color Electron window, checks cancellation, crops the red region, waits for automatic stop and verifies the saved GIF's dimensions and color.
-- `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, Esc, the cropped pixels, manual stop and cleanup without recording your desktop.
+- `node test-record.cjs` captures a two-color Electron window, checks cancellation, crops the red region, moves the toolbar over it and verifies every pixel of every exported frame after automatic stop. It also tests stopping from the toolbar during a pause.
+- `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, Esc, the cropped pixels, toolbar placement, Windows capture exclusion via `GetWindowDisplayAffinity`, pause timing, resuming, manual stop and cleanup without recording your desktop.
 - `node test-browser.cjs` uses synthetic video in Edge to check scaling, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
 
 To check the packaged editor, run `npm run dist` followed by `node test-desktop.cjs release/win-unpacked/Fotograma.exe` and `node test-area.cjs release/win-unpacked/Fotograma.exe`.
 
 To check the Windows controls manually, display a moving sample on a screen without sensitive content. Choose **Record screen**, select that screen, drag around the sample and start a manual recording. Press **Ctrl+Shift+F9** from another app. Verify that the editor returns, shows only the selected region, plays the movement and saves a GIF matching the preview. Repeat using the tray icon and check that the icon disappears after stopping.
+
+For a full-monitor check, drag the timer over the sample, pause for several seconds, resume and stop. Verify that the exported GIF shows the sample behind the timer with no toolbar or black rectangle and skips the pause.
 
 ## License
 

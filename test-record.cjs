@@ -42,7 +42,18 @@ const os = require("node:os");
     await page.mouse.up();
     const dimensions = await page.innerText("#dimensions");
     await page.selectOption("#seconds","3");
+    const timedBar = app.waitForEvent("window", {timeout:10000});
     await page.click("#startCapture");
+    const controls = await timedBar;
+    await controls.waitForSelector("#pause:text('Pause')", {timeout:6000});
+    await app.evaluate(({ BrowserWindow }) => {
+      const all = BrowserWindow.getAllWindows();
+      const target = all.find(win => win.getTitle() === "Crop test");
+      const bar = all.find(win => win.webContents.getURL().includes("toolbar.html"));
+      const { x, y } = target.getBounds();
+      // Place the toolbar across the red part of the captured test window.
+      bar.setPosition(x + 100, y + 120);
+    });
     await page.waitForSelector("#name:text('Recording.gif')");
     const verify = async () => {
       const result = await page.locator("#screen").evaluate(canvas => ({
@@ -59,9 +70,51 @@ const os = require("node:os");
     const original = await verify();
     await page.click("#save");
     await page.waitForSelector("#status:text('GIF saved')");
+    const clean = await page.evaluate(async base64 => {
+      const decoder = new ImageDecoder({
+        type: "image/gif", data: Uint8Array.from(atob(base64), c => c.charCodeAt(0)),
+      });
+      await decoder.tracks.ready;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d",{willReadFrequently:true});
+      try {
+        for (let i=0;i<decoder.tracks.selectedTrack.frameCount;i++) {
+          const {image} = await decoder.decode({frameIndex:i});
+          canvas.width=image.displayWidth;
+          canvas.height=image.displayHeight;
+          ctx.drawImage(image,0,0);
+          image.close();
+          const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+          for (let p=0;p<pixels.length;p+=4) {
+            if (pixels[p]<245 || pixels[p+1]>10 || pixels[p+2]>10 || pixels[p+3]!==255) return false;
+          }
+        }
+        return true;
+      } finally { decoder.close(); }
+    },fs.readFileSync(output).toString("base64"));
+    assert(clean,"The saved red crop must contain no toolbar pixels");
     await page.setInputFiles("#file", output);
     await page.waitForSelector("#name:text('crop.gif')");
     assert.deepEqual(await verify(),original);
+    await page.click("#record");
+    await page.click("#sources button");
+    await page.waitForSelector("#setup:visible");
+    await page.selectOption("#seconds","0");
+    const barOpened = app.waitForEvent("window", {timeout:10000});
+    await page.click("#startCapture");
+    const bar = await barOpened;
+    bar.setDefaultTimeout(6000);
+    await bar.waitForSelector("#pause:text('Pause')");
+    await bar.waitForSelector("output:text('00:01')");
+    await bar.click("#pause");
+    await bar.waitForSelector("#pause:text('Resume')");
+    await bar.waitForTimeout(1300);
+    await bar.click("#stop");
+    await page.waitForSelector("#name:text('Recording.gif')");
+    const duration = await page.locator(".tile .duration").evaluateAll(nodes =>
+      nodes.reduce((sum,n) => sum + Number(n.value),0));
+    assert(duration >= 900 && duration < 2200, "stop during pause: " + duration);
+    assert(bar.isClosed());
     console.log("OK: window capture, cancel, crop, auto-stop, save and reopen.");
   } finally {
     await app.close();

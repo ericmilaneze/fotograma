@@ -74,12 +74,46 @@ const assert = require("node:assert/strict");
     await page.waitForFunction(() => !document.hidden);
     assert.equal(await page.innerText("#dimensions"), dimensions);
     assert.equal(await page.inputValue("#seconds"), "0");
+    const barOpened = app.waitForEvent("window", { timeout: 10000 });
     await page.click("#startCapture");
+    const bar = await barOpened;
+    bar.setDefaultTimeout(6000);
     await page.waitForFunction(
       () => !document.getElementById("stopCapture").hidden,
       null,
       { polling: 100 },
     );
+    await bar.waitForSelector("#pause:text('Pausar')");
+    const info = await app.evaluate(({ BrowserWindow, screen }) => {
+      const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes("toolbar.html"));
+      return {
+        handle: win.getNativeWindowHandle().readBigUInt64LE().toString(),
+        display: screen.getPrimaryDisplay().bounds,
+        bounds: win.getBounds(),
+      };
+    });
+    const { display, bounds } = info;
+    assert(bounds.x + bounds.width <= display.x + display.width * .6 ||
+      bounds.x >= display.x + display.width * .9 ||
+      bounds.y + bounds.height <= display.y + display.height * .2 ||
+      bounds.y >= display.y + display.height * .8);
+    // Ask Windows for the actual capture policy without taking a screenshot.
+    const affinity = require("node:child_process").execFileSync("powershell.exe", [
+      "-NoProfile", "-Command",
+      `Add-Type -Namespace Native -Name Window -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetWindowDisplayAffinity(System.IntPtr window, out uint affinity);'
+       [uint32]$value = 0
+       if (![Native.Window]::GetWindowDisplayAffinity([IntPtr]${info.handle}, [ref]$value)) { throw 'GetWindowDisplayAffinity failed' }
+       $value`,
+    ], {encoding:"utf8",windowsHide:true});
+    assert.equal(Number(affinity), 0x11, "WDA_EXCLUDEFROMCAPTURE");
+    await bar.click("#pause");
+    await bar.waitForSelector("#pause:text('Retomar')");
+    const frozen = await bar.innerText("output");
+    await bar.waitForTimeout(1250);
+    assert.equal(await bar.innerText("output"), frozen);
+    await bar.click("#pause");
+    await bar.waitForSelector("#pause:text('Pausar')");
+    await bar.waitForFunction(value => document.querySelector("output").innerText !== value, frozen);
     await page.waitForTimeout(600);
     const key = await app.evaluate(() => {
       const { key, fn } = global.testShortcut;
@@ -88,6 +122,9 @@ const assert = require("node:assert/strict");
     });
     assert.equal(key, "Ctrl+Shift+F9");
     await page.waitForSelector("#name:text('Gravação.gif')");
+    assert(bar.isClosed());
+    const delays = await page.locator(".tile .duration").evaluateAll(nodes => nodes.map(n => Number(n.value)));
+    assert(Math.max(...delays) < 1000, "paused time must not lengthen any frame");
     assert.equal(await app.evaluate(() => global.testShortcut), null);
     assert.equal(
       await page.evaluate(

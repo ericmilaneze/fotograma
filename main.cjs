@@ -32,17 +32,62 @@ let sources = [],
   chosen,
   displayId,
   overlay,
+  toolbar,
   tray,
   registered = false;
 const shortcut = "Ctrl+Shift+F9";
 function stopControls() {
+  toolbar?.destroy();
+  toolbar = null;
   if (registered) globalShortcut.unregister(shortcut);
   registered = false;
   tray?.destroy();
   tray = null;
   if (!win.isDestroyed()) win.setProgressBar(-1);
 }
-ipcMain.handle("controls", (event) => {
+function toolbarBounds(crop) {
+  const width = 318,
+    height = 54,
+    gap = 14;
+  const displays = screen.getAllDisplays();
+  const source = displays.find((d) => String(d.id) === displayId);
+  const preferred = source ?? screen.getDisplayMatching(win.getBounds());
+  const { x, y, width: w, height: h } = preferred.workArea;
+  const left = x + gap,
+    right = x + w - width - gap;
+  const top = y + gap,
+    bottom = y + h - height - gap;
+  const position = (x, y) => ({ x, y, width, height });
+  if (!source) return position(right, bottom);
+  const bounds = source.bounds;
+  const x1 = bounds.x + bounds.width * crop.left;
+  const x2 = bounds.x + bounds.width * crop.right;
+  const y1 = bounds.y + bounds.height * crop.top;
+  const y2 = bounds.y + bounds.height * crop.bottom;
+  const center = Math.min(
+    right,
+    Math.max(left, Math.round((x1 + x2 - width) / 2)),
+  );
+  if (bottom >= y2 + gap) return position(center, Math.ceil(y2 + gap));
+  if (top + height <= y1 - gap)
+    return position(center, Math.floor(y1 - gap - height));
+  if (right >= x2 + gap) return position(right, bottom);
+  if (left + width <= x1 - gap) return position(left, bottom);
+  const other = displays.find((d) => d.id !== source.id);
+  if (other) return position(other.workArea.x + gap, other.workArea.y + gap);
+  return position(right, bottom);
+}
+ipcMain.on("toolbar-action", (event, action) => {
+  if (event.sender !== toolbar?.webContents || win.isDestroyed()) return;
+  if (action === "stop") win.webContents.send("stop-recording");
+  if (action === "pause") win.webContents.send("pause-recording");
+});
+ipcMain.on("record-time", (event, seconds, paused) => {
+  if (!trusted(event) || !toolbar) return;
+  toolbar.webContents.send("clock", seconds, paused);
+  if (!toolbar.isVisible()) toolbar.showInactive();
+});
+ipcMain.handle("controls", async (event, crop) => {
   if (!trusted(event)) return false;
   stopControls();
   const stop = () => win.webContents.send("stop-recording");
@@ -54,6 +99,31 @@ ipcMain.handle("controls", (event) => {
       (registered ? " (Ctrl+Shift+F9)" : ""),
   );
   win.setProgressBar(2);
+  const bar = new BrowserWindow({
+    ...toolbarBounds(crop),
+    frame: false,
+    show: false,
+    skipTaskbar: true,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    alwaysOnTop: true,
+    hasShadow: false,
+    backgroundColor: "#17181b",
+    webPreferences: {
+      preload: path.join(__dirname, "toolbar.cjs"),
+      sandbox: true,
+    },
+  });
+  toolbar = bar;
+  bar.setContentProtection(true);
+  bar.setAlwaysOnTop(true, "screen-saver");
+  bar.on("closed", () => {
+    if (toolbar === bar) toolbar = null;
+  });
+  await bar.loadFile("toolbar.html", {
+    query: { lang: english ? "en" : "pt" },
+  });
   return registered;
 });
 ipcMain.handle("select-area", async (event) => {

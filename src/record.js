@@ -89,6 +89,9 @@ export function record() {
   const sources = $("sources");
   const hint = $("hint");
   const frames = [];
+  let pausedAt = null,
+    pausedTime = 0;
+  const recordingTime = () => (pausedAt ?? performance.now()) - pausedTime;
   let done = false,
     timer,
     hidden = false;
@@ -104,19 +107,21 @@ export function record() {
       video.srcObject?.getTracks().forEach((track) => track.stop());
       video.srcObject = null;
       desktop?.onStop(null);
+      desktop?.onPause(null);
       desktop?.choose(null);
       if (hidden) minimize(false);
       sources.replaceChildren();
       preview.width = 0;
       dialog.close();
       $("startCapture").onclick =
+        $("pauseCapture").onclick =
         $("pickArea").onclick =
         $("stopCapture").onclick =
         $("cancelCapture").onclick =
         dialog.oncancel =
           null;
       if (result?.length) {
-        const end = performance.now();
+        const end = recordingTime();
         result.forEach((frame, i) => {
           const next = result[i + 1]?.time ?? end;
           frame.id = i + 1;
@@ -148,10 +153,42 @@ export function record() {
       const capacity =
         2 * Math.floor(Math.min(600, 75000000 / (area.width * area.height)));
       let began,
+        lastSecond,
         spacing = interval;
+      function updateClock(elapsed, force = false) {
+        const seconds = Math.floor(elapsed / 1000);
+        if (!force && lastSecond === seconds) return;
+        lastSecond = seconds;
+        const paused = pausedAt !== null;
+        desktop?.clock(seconds, paused);
+        $("pauseCapture").textContent = paused ? t("Retomar") : t("Pausar");
+        hint.textContent =
+          (paused ? t("Em pausa · ") : t("Gravando… ")) +
+          (duration ? Math.ceil((duration - elapsed) / 1000) : seconds) +
+          " s";
+      }
+      function togglePause() {
+        if (done || began === undefined) return;
+        if (pausedAt === null) {
+          pausedAt = performance.now();
+          clearTimeout(timer);
+        } else {
+          pausedTime += performance.now() - pausedAt;
+          pausedAt = null;
+          timer = setTimeout(tick, 0);
+        }
+        updateClock(recordingTime() - began, true);
+      }
+      $("pauseCapture").onclick = togglePause;
       if (desktop) {
         desktop.onStop(() => finish(frames));
-        const shortcut = await desktop.controls();
+        desktop.onPause(togglePause);
+        const shortcut = await desktop.controls({
+          left: area.x / preview.width,
+          top: area.y / preview.height,
+          right: (area.x + area.w) / preview.width,
+          bottom: (area.y + area.h) / preview.height,
+        });
         if (done) return;
         if (!shortcut) {
           hint.textContent = t(
@@ -164,7 +201,7 @@ export function record() {
       minimize(true);
       function tick() {
         try {
-          const now = performance.now();
+          const now = recordingTime();
           began ??= now;
           const elapsed = now - began;
           if (
@@ -174,13 +211,8 @@ export function record() {
             finish(frames);
             return;
           }
-          $("stopCapture").hidden = false;
-          hint.textContent =
-            t("Gravando… ") +
-            (duration
-              ? Math.ceil((duration - elapsed) / 1000)
-              : Math.floor(elapsed / 1000)) +
-            " s";
+          $("pauseCapture").hidden = $("stopCapture").hidden = false;
+          updateClock(elapsed);
           // Stop if resizing the source would expose content outside the crop.
           if (
             video.videoWidth !== preview.width ||
@@ -221,7 +253,7 @@ export function record() {
           });
           timer = setTimeout(
             tick,
-            Math.max(0, interval - (performance.now() - now)),
+            Math.max(0, interval - (recordingTime() - now)),
           );
         } catch {
           finish(null, true);
@@ -313,7 +345,10 @@ export function record() {
     }
     dialog.oncancel = $("cancelCapture").onclick = () => finish(null);
     $("stopCapture").onclick = () => finish(frames);
-    $("setup").hidden = $("stopCapture").hidden = true;
+    $("setup").hidden =
+      $("pauseCapture").hidden =
+      $("stopCapture").hidden =
+        true;
     hint.textContent = t("Preparando prévia…");
     dialog.showModal();
     chooseSource().catch(() => finish(null, true));
