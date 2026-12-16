@@ -1,0 +1,39 @@
+name: Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Package portable app
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run dist -- --publish never
+      - name: Test packaged app
+        if: github.event_name == 'workflow_dispatch'
+        run: node test-desktop.cjs release/win-unpacked/Fotograma.exe
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: Fotograma-Windows-and-browser
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            Fotograma.html
+            release/Fotograma.exe

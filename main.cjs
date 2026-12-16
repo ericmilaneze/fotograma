@@ -1,50 +1,104 @@
-const {app,BrowserWindow,ipcMain,dialog}=require('electron');
-const fs=require('node:fs/promises');
-const path=require('node:path');
-const {pathToFileURL}=require('node:url');
-const home=pathToFileURL(path.join(__dirname,'Fotograma.html')).href;
-const input=process.argv.slice(app.isPackaged?1:2).find(arg=>/\.gif$/i.test(arg));
-let win,dirty=false;
+const { app, BrowserWindow, ipcMain, dialog } = require("electron");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const home = pathToFileURL(path.join(__dirname, "Fotograma.html")).href;
+const input = process.argv
+  .slice(app.isPackaged ? 1 : 2)
+  .find((arg) => /\.gif$/i.test(arg));
+let win,
+  dirty = false,
+  english = false;
 
-function trusted(event){
- return event.sender===win.webContents && event.senderFrame===win.webContents.mainFrame && event.senderFrame.url===home;
+function trusted(event) {
+  return (
+    event.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame &&
+    event.senderFrame.url === home
+  );
 }
 
-ipcMain.handle('initial',async event=>{
- if(!trusted(event)||!input)return null;
- try{
-  const file=path.resolve(input);
-  const stat=await fs.stat(file);
-  if(!stat.isFile()||stat.size>256*1024*1024)throw Error();
-  return {name:path.basename(file),bytes:await fs.readFile(file)};
- }catch{
-  return {error:'Não foi possível ler o arquivo. Verifique o caminho e o limite de 256 MB.'};
- }
+ipcMain.handle("initial", async (event) => {
+  if (!trusted(event) || !input) return null;
+  try {
+    const file = path.resolve(input);
+    const stat = await fs.stat(file);
+    if (!stat.isFile() || stat.size > 256 * 1024 * 1024) throw Error();
+    return { name: path.basename(file), bytes: await fs.readFile(file) };
+  } catch {
+    return {
+      error:
+        "Não foi possível ler o arquivo. Verifique o caminho e o limite de 256 MB.",
+    };
+  }
 });
-ipcMain.on('dirty',(event,value)=>{if(trusted(event))dirty=!!value});
-ipcMain.handle('save',async(event,name,data)=>{
- if(!trusted(event)||!(data instanceof Uint8Array)||Buffer.from(data.subarray(0,6)).toString()!=='GIF89a')throw Error();
- const {canceled,filePath}=await dialog.showSaveDialog(win,{
-  title:'Salvar GIF editado',defaultPath:path.join(input?path.dirname(path.resolve(input)):app.getPath('pictures'),path.basename(name)),
-  filters:[{name:'Imagem GIF',extensions:['gif']}]
- });
- if(canceled)return false;
- await fs.writeFile(filePath,data);
- return true;
+ipcMain.on("language", (event, value) => {
+  if (trusted(event)) english = value === "en";
+});
+ipcMain.on("dirty", (event, value) => {
+  if (trusted(event)) dirty = !!value;
+});
+ipcMain.handle("save", async (event, name, data) => {
+  if (
+    !trusted(event) ||
+    !(data instanceof Uint8Array) ||
+    Buffer.from(data.subarray(0, 6)).toString() !== "GIF89a"
+  )
+    throw Error();
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: english ? "Save edited GIF" : "Salvar GIF editado",
+    defaultPath: path.join(
+      input ? path.dirname(path.resolve(input)) : app.getPath("pictures"),
+      path.basename(name),
+    ),
+    filters: [
+      { name: english ? "GIF image" : "Imagem GIF", extensions: ["gif"] },
+    ],
+  });
+  if (canceled) return false;
+  await fs.writeFile(filePath, data);
+  return true;
 });
 
-app.whenReady().then(()=>{
- win=new BrowserWindow({width:1280,height:900,minWidth:680,minHeight:540,
-  title:'Fotograma',icon:path.join(__dirname,'icon.ico'),backgroundColor:'#101113',
-  webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});
- win.removeMenu();
- win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
- win.webContents.on('will-navigate',e=>e.preventDefault());
- win.webContents.session.setPermissionRequestHandler((_w,_p,callback)=>callback(false));
- win.on('close',e=>{
-  if(dirty && dialog.showMessageBoxSync(win,{type:'question',message:'Descartar alterações não salvas?',
-    buttons:['Continuar editando','Descartar'],defaultId:0,cancelId:0})!==1)e.preventDefault();
- });
- win.loadURL(home);
+app.whenReady().then(() => {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 900,
+    minWidth: 680,
+    minHeight: 540,
+    title: "Fotograma",
+    icon: path.join(__dirname, "icon.ico"),
+    backgroundColor: "#101113",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  win.removeMenu();
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.session.setPermissionRequestHandler((_w, _p, callback) =>
+    callback(false),
+  );
+  win.on("close", (e) => {
+    if (
+      dirty &&
+      dialog.showMessageBoxSync(win, {
+        type: "question",
+        message: english
+          ? "Discard unsaved changes?"
+          : "Descartar alterações não salvas?",
+        buttons: english
+          ? ["Keep editing", "Discard"]
+          : ["Continuar editando", "Descartar"],
+        defaultId: 0,
+        cancelId: 0,
+      }) !== 1
+    )
+      e.preventDefault();
+  });
+  win.loadURL(home);
 });
-app.on('window-all-closed',()=>app.quit());
+app.on("window-all-closed", () => app.quit());

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><!-- policy --><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fotograma | Editor de GIFs</title>
+<style>/* styles */</style></head><body>
+<header>
+<svg viewBox="0 0 32 32"><rect x="8" y="3" width="21" height="21" rx="5"/><path d="M3 10v14q0 5 5 5h14"/><path fill="currentColor" d="M16 9v9l7-4.5z"/></svg><strong>Fotograma</strong>
+<input id="file" type="file" accept="image/gif,.gif" hidden>
+<select class="push" id="language" aria-label="Idioma"><option value="pt-BR">PT-BR</option><option value="en">EN</option></select><button id="open"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v3M3 19l3-8h17l-3 8Z"/></svg>Abrir GIF</button>
+<button id="save" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>Salvar GIF</button>
+</header>
+<div id="status" role="status"></div>
+<main>
+<div class="grid">
+<section>
+<div class="stage"><canvas id="screen" role="button" tabindex="0" title="Clique para ampliar" aria-label="Ampliar quadro"></canvas></div>
+<div class="row controls">
+<button class="flat" id="prev" title="Quadro anterior (←)"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7Z" fill="currentColor"/></svg></button>
+<button class="primary round" id="play" title="Reproduzir (espaço)"></button>
+<button class="flat" id="next" title="Próximo quadro (→)"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z" fill="currentColor"/></svg></button>
+<input type="range" min="0" value="0" id="seek" aria-label="Posição">
+<output id="counter"></output>
+<select id="speed" aria-label="Velocidade"><option value=".25">0,25×</option><option value=".5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select>
+</div></section>
+<aside>
+<div><h3 id="name"></h3><p id="info"></p></div>
+<hr>
+<h2>Reprodução e exportação</h2>
+<div class="tabs"><button id="all">Todos</button><button id="diff">Diferentes</button></div>
+<label for="limit">Diferença mínima <span class="push pill"><input id="limit" type="number" min="0" max="100" value="4" step="0.1">%</span></label>
+<input type="range" min="0" max="100" step=".1" value="4" id="range" aria-label="Diferença mínima em porcentagem">
+<p>O GIF salvo inclui só os quadros exibidos no modo escolhido. A comparação usa o último quadro considerado diferente.</p>
+<output id="result"></output>
+<button style="margin-top:auto" id="similar">Selecionar semelhantes</button>
+</aside></div>
+<article>
+<div class="row wrap"><h2>Quadros</h2><span id="count" class="muted"></span>
+<button class="push flat" id="clear">Limpar seleção</button>
+<button id="undo"><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/></svg>Desfazer</button>
+<button id="remove"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Excluir</button></div>
+<div class="row wrap timing">
+ <label>Duração por quadro <input id="general" class="duration" type="number" min="20" max="655350" step="10" placeholder="Vários"> ms</label>
+ <button id="applyTime" title="Inclui os quadros ocultos pelo filtro">Aplicar a todos</button>
+ <button id="restoreTime" class="flat">Restaurar tempos originais</button>
+ <small class="push">Ajuste cada duração abaixo da miniatura. 1.000 ms = 1 s</small>
+</div>
+<div id="strip"></div>
+<p>Clique na imagem ou em uma miniatura para ampliar. Marque as caixas para selecionar vários quadros ou use Shift + clique para um intervalo.</p>
+</article>
+<p style="text-align:center;margin-top:15px">Arraste um GIF para a janela ou clique em Abrir GIF. O arquivo fica no seu computador.</p>
+</main>
+<dialog id="viewer" aria-label="Quadro ampliado">
+ <div class="row">
+  <button id="back" title="Quadro anterior">←</button><output id="frameId"></output><button id="forward" title="Próximo quadro">→</button>
+  <button id="minus" title="Reduzir">−</button><output id="zoomLabel"></output><button id="plus" title="Ampliar">+</button>
+  <button id="fit">Ajustar</button><button id="actual">100%</button>
+  <button class="primary" id="closeZoom">Fechar (Esc)</button>
+ </div>
+ <div id="viewport"><canvas id="large" title="Clique para fechar"></canvas></div>
+</dialog>
+<script type="module">/* bundle */</script></body></html>
