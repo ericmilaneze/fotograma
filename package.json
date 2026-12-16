@@ -1,0 +1,37 @@
+{
+  "name": "fotograma",
+  "productName": "Fotograma",
+  "version": "1.0.0",
+  "description": "Visualizador e editor de GIFs",
+  "author": "Eric Milaneze",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64",
+    "test": "node test-desktop.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.0"
+  },
+  "build": {
+    "appId": "br.fotograma.editor",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "Fotograma.html",
+      "icon.ico"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "artifactName": "Fotograma.exe",
+      "signExecutable": false
+    },
+    "compression": "store",
+    "directories": {
+      "output": "release"
+    }
+  }
+}
