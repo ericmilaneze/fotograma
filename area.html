@@ -1,11 +1,19 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="src/crop.css">
 <title>Fotograma</title>
 <style>
-  body { margin: 0; overflow: hidden; cursor: crosshair; user-select: none; height: 100vh; background: #10111366; }
-  body.dragging { background: #00000001; }
-  #box { position: fixed; box-shadow: inset 0 0 0 2px #cbfa70, 0 0 0 12000px #10111388; }
-  output { position: fixed; left: 50%; top: 24px; transform: translateX(-50%); color: white; background: #17181b; padding: 12px 20px; font: 600 15px "Segoe UI"; border-radius: 10px; pointer-events: none; }
+  body { margin: 0; overflow: hidden; user-select: none; height: 100vh; font: 600 14px "Segoe UI", sans-serif; }
+  #surface { position: absolute; inset: 0; background: #10111366; cursor: crosshair; touch-action: none; }
+  #surface:has(#box:not([hidden])) { background: #00000001; }
+  footer { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); color: white; background: #17181b; padding: 10px 14px; border-radius: 12px; display: flex; align-items: center; gap: 14px; white-space: nowrap; pointer-events: none; }
+  output { font-variant-numeric: tabular-nums; }
+  button { pointer-events: auto; cursor: pointer; border: 0; padding: 9px 14px; border-radius: 8px; background: #cbfa70; font: inherit; }
+  button:hover { background: #dcffa0; }
+  small { color: #c4c7cd; }
 </style></head>
-<body><div id="box" hidden></div><output></output></body></html>
+<body>
+<div id="surface"><div id="box" hidden></div></div>
+<footer><output></output><small></small><button id="confirm" hidden></button></footer>
+<script type="module" src="src/area.js"></script></body></html>

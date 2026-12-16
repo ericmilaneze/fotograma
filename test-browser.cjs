@@ -23,6 +23,28 @@ try{
  assert.equal(await p.innerText("#dimensions"),"1280 × 720 px");
  const box=await p.locator("#preview").boundingBox();
  assert(Math.abs(box.width/box.height-16/9)<.01);
+ const drag=async (x,y,endX,endY)=>{
+   await p.mouse.move(x,y);
+   await p.mouse.down();
+   await p.mouse.move(endX,endY,{steps:5});
+   await p.mouse.up();
+ };
+ await drag(box.x+box.width*.2,box.y+box.height*.2,box.x+box.width*.6,box.y+box.height*.6);
+ const region=p.locator("#region");
+ const before=await region.boundingBox();
+ const dims=await p.innerText("#dimensions");
+ assert(Math.abs(before.width-box.width*.4)<2);
+ await drag(before.x+40,before.y+40,box.x-10,box.y-10);
+ const moved=await region.boundingBox();
+ assert(Math.abs(moved.x-box.x)<1 && Math.abs(moved.y-box.y)<1);
+ assert.equal(await p.innerText("#dimensions"),dims);
+ const corner=await p.locator('[data-edge="se"]').boundingBox();
+ await drag(corner.x+8,corner.y+8,corner.x+48,corner.y+48);
+ const resized=await region.boundingBox();
+ assert(resized.width>before.width && resized.height>before.height);
+ assert.notEqual(await p.innerText("#dimensions"),dims);
+ await p.click("#resetCrop");
+ assert.equal(await p.innerText("#dimensions"),"1280 × 720 px");
  await p.click("#startCapture");
  await p.waitForSelector("#stopCapture:visible");
  await p.waitForTimeout(850);

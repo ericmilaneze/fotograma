@@ -1,0 +1,34 @@
+.selection-box {
+  position: absolute;
+  box-shadow: inset 0 0 0 2px #cbfa70, 0 0 0 12000px #10111388;
+  cursor: move;
+  container-type: size;
+}
+.selection-box.full { cursor: crosshair; }
+.selection-box span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+.selection-box span::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border: 1px solid #17181b;
+  background: #cbfa70;
+  border-radius: 3px;
+}
+.selection-box [data-edge*="w"] { left: -7px; }
+.selection-box [data-edge*="e"] { right: -7px; }
+.selection-box [data-edge*="n"] { top: -7px; }
+.selection-box [data-edge*="s"] { bottom: -7px; }
+.selection-box :is([data-edge="n"], [data-edge="s"]) { left: 8px; width: calc(100% - 16px); }
+.selection-box :is([data-edge="w"], [data-edge="e"]) { top: 8px; height: calc(100% - 16px); }
+@container (width < 34px) {
+  .selection-box :is([data-edge="n"], [data-edge="s"]) { display: none; }
+}
+@container (height < 34px) {
+  .selection-box :is([data-edge="e"], [data-edge="w"]) { display: none; }
+}

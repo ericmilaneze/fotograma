@@ -1,4 +1,5 @@
 import { t } from "./i18n.js";
+import { cropEditor } from "./crop.js";
 
 const $ = (id) => document.getElementById(id);
 const desktop = window.fotograma;
@@ -6,79 +7,20 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const interval = 100;
 
 function setupCrop(width, height) {
-  const crop = $("crop");
-  let area, start;
-  function select(x, y, w, h) {
-    const scale = Math.min(1, 1280 / w, 720 / h);
+  let area;
+  const editor = cropEditor($("crop"), $("region"), width, height, (rect) => {
+    const scale = Math.min(1, 1280 / rect.w, 720 / rect.h);
     area = {
-      x,
-      y,
-      w,
-      h,
-      width: Math.max(1, Math.round(w * scale)),
-      height: Math.max(1, Math.round(h * scale)),
+      ...rect,
+      width: Math.max(1, Math.round(rect.w * scale)),
+      height: Math.max(1, Math.round(rect.h * scale)),
     };
-    Object.assign($("region").style, {
-      left: (x / width) * 100 + "%",
-      top: (y / height) * 100 + "%",
-      width: (w / width) * 100 + "%",
-      height: (h / height) * 100 + "%",
-    });
     $("dimensions").value = area.width + " × " + area.height + " px";
-  }
-  function point(event) {
-    const rect = $("preview").getBoundingClientRect();
-    return {
-      x: Math.max(
-        0,
-        Math.min(
-          width,
-          Math.round(((event.clientX - rect.left) * width) / rect.width),
-        ),
-      ),
-      y: Math.max(
-        0,
-        Math.min(
-          height,
-          Math.round(((event.clientY - rect.top) * height) / rect.height),
-        ),
-      ),
-    };
-  }
-  crop.onpointerdown = (event) => {
-    if (event.button || !event.isPrimary) return;
-    crop.setPointerCapture(event.pointerId);
-    start = point(event);
-  };
-  crop.onpointermove = (event) => {
-    if (!start || !crop.hasPointerCapture(event.pointerId)) return;
-    const { x, y } = point(event);
-    if (x !== start.x && y !== start.y)
-      select(
-        Math.min(x, start.x),
-        Math.min(y, start.y),
-        Math.abs(x - start.x),
-        Math.abs(y - start.y),
-      );
-  };
-  crop.onlostpointercapture = () => {
-    start = null;
-  };
-  $("resetCrop").onclick = () => select(0, 0, width, height);
+  });
+  $("resetCrop").onclick = () =>
+    editor.set({ x: 0, y: 0, w: width, h: height });
   $("resetCrop").click();
-  return {
-    current: () => area,
-    apply([left, top, right, bottom]) {
-      const x = Math.round(left * width),
-        y = Math.round(top * height);
-      select(
-        x,
-        y,
-        Math.max(1, Math.round(right * width) - x),
-        Math.max(1, Math.round(bottom * height) - y),
-      );
-    },
-  };
+  return { ...editor, output: () => area };
 }
 
 export function record() {
@@ -291,7 +233,7 @@ export function record() {
         preview.getContext("2d").drawImage(video, 0, 0);
         const crop = setupCrop(preview.width, preview.height);
         hint.textContent = t(
-          "Arraste na prévia para recortar ou mantenha a área inteira. A gravação começa 2 s após o clique.",
+          "Arraste para selecionar. Mova pelo centro ou ajuste pelas bordas e pelos cantos. A gravação começa 2 s após o clique.",
         );
         $("stopHelp").textContent =
           (desktop
@@ -306,8 +248,12 @@ export function record() {
         async function pickArea() {
           if (!hidden) minimize(true);
           try {
-            const rect = await desktop.selectArea();
-            if (!done && rect) crop.apply(rect);
+            const rect = await desktop.selectArea(
+              preview.width,
+              preview.height,
+              crop.current(),
+            );
+            if (!done && rect) crop.set(rect);
           } finally {
             if (!done) minimize(false);
           }
@@ -319,7 +265,7 @@ export function record() {
         if (done) return;
         $("setup").hidden = false;
         $("startCapture").onclick = () =>
-          start(crop.current()).catch(() => finish(null, true));
+          start(crop.output()).catch(() => finish(null, true));
       } catch (error) {
         if (!done) finish(null, !!desktop || error.name !== "NotAllowedError");
       }

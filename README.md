@@ -16,7 +16,7 @@ Launch without a file to try the sailboat example. Use the language menu in the 
 ## Record a screen or window
 
 1. Click **Record screen** and choose a screen or a window. In Chrome or Edge, use the browser's sharing picker.
-2. In the Windows app, choosing a screen opens a crosshair on that monitor. Drag to select a rectangle, or press Esc to return to the preview. **Select area on screen** lets you try again. For windows and browsers, drag directly on the still preview. **Full area** resets the crop. The dimensions show the GIF output size.
+2. In the Windows app, choosing a screen opens a crosshair on that monitor. Drag to draw a rectangle. Drag inside it to move it, pull an edge or corner to resize it, or drag outside to draw a new rectangle. Click **Use area** or press Enter to confirm. Esc returns to the previous selection. **Select area on screen** reopens the current crop. The same mouse controls work on the still preview for screens, windows and browsers. **Full area** resets the crop. The monitor shows the selected source dimensions and the preview shows the scaled GIF dimensions.
 3. Leave **Until I stop** selected for manual recording, or choose a timer of 3, 5, 10 or 15 seconds. Click **Start recording**. You have two seconds to switch to the content. The Windows app minimizes automatically. In a browser, move the editor outside the recorded area.
 4. On Windows, drag the floating timer by its grip. Click **Pause** and **Resume** to skip a stretch of time. **Stop** opens the captured frames for editing, even while paused. You can also press **Ctrl+Shift+F9** or click the Fotograma icon in the system tray. In the browser, use **Pause**, **Resume** and **Stop and edit** in the recording dialog.
 5. Review the frames and click **Save GIF**. To discard a take while recording, return to the recording dialog and click **Cancel** or press Esc.
@@ -76,8 +76,8 @@ To run one suite, run `npm run build` first, then choose a command below.
 
 - `node test-desktop.cjs` checks the displayed version against the package, opening, zoom, filtering, frame selection, editing, export and reopening. The shortcut `npm test` also rebuilds the HTML.
 - `node test-record.cjs` captures a two-color Electron window, checks cancellation, crops the red region, moves the toolbar over it and verifies every pixel of every exported frame after automatic stop. It also tests stopping from the toolbar during a pause.
-- `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, Esc, the cropped pixels, toolbar placement, Windows capture exclusion via `GetWindowDisplayAffinity`, pause timing, resuming, manual stop and cleanup without recording your desktop.
-- `node test-browser.cjs` uses synthetic video in Edge to check scaling, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
+- `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, moving, resizing from edges and corners, confirmation, reopening, Esc, the cropped pixels, toolbar placement, Windows capture exclusion via `GetWindowDisplayAffinity`, pause timing, resuming, manual stop and cleanup without recording your desktop.
+- `node test-browser.cjs` uses synthetic video in Edge to check preview scaling, dragging against the capture boundaries, corner resizing, resetting the crop, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
 
 To check the packaged editor, run `npm run dist` followed by `node test-desktop.cjs release/win-unpacked/Fotograma.exe` and `node test-area.cjs release/win-unpacked/Fotograma.exe`.
 

@@ -20,7 +20,7 @@ const html = read("src/index.html")
     "<!-- policy -->",
     () => policy + "\n<!-- gifenc 1.0.3\n" + license + "\n-->",
   )
-  .replace("/* styles */", () => read("src/style.css"))
+  .replace("/* styles */", () => read("src/style.css") + "\n" + read("src/crop.css"))
   .replace("/* bundle */", () => js);
 if (!html.includes(js) || !html.includes(policy))
   throw Error("Incomplete HTML bundle");

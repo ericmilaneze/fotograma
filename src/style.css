@@ -489,11 +489,6 @@ header {
   max-width: 100%;
   max-height: 58vh;
 }
-#region {
-  position: absolute;
-  box-shadow: inset 0 0 0 2px var(--lime), 0 0 0 2000px #050609a8;
-  pointer-events: none;
-}
 #dimensions {
   color: var(--lime);
 }

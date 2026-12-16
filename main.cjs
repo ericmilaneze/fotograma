@@ -126,7 +126,7 @@ ipcMain.handle("controls", async (event, crop) => {
   });
   return registered;
 });
-ipcMain.handle("select-area", async (event) => {
+ipcMain.handle("select-area", async (event, width, height, rect) => {
   if (!trusted(event) || overlay || !displayId) return null;
   const display = screen
     .getAllDisplays()
@@ -161,7 +161,12 @@ ipcMain.handle("select-area", async (event) => {
       resolve(result);
     });
     picker
-      .loadFile("area.html", { query: { lang: english ? "en" : "pt" } })
+      .loadFile("area.html", {
+        query: {
+          lang: english ? "en" : "pt",
+          selection: JSON.stringify({ width, height, rect }),
+        },
+      })
       .then(() => {
         if (picker.isDestroyed()) return;
         picker.setBounds(display.bounds);
