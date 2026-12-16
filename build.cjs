@@ -15,6 +15,7 @@ const license = read("node_modules/gifenc/LICENSE.md");
 const hash = crypto.createHash("sha256").update(js).digest("base64");
 const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">`;
 const html = read("src/index.html")
+  .replace("<!-- version -->", "v" + require("./package.json").version)
   .replace(
     "<!-- policy -->",
     () => policy + "\n<!-- gifenc 1.0.3\n" + license + "\n-->",

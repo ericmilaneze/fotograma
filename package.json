@@ -1,13 +1,14 @@
 {
   "name": "fotograma",
   "productName": "Fotograma",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Offline GIF viewer and frame editor for Windows and the browser",
   "author": "Eric Milaneze",
   "private": true,
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
+    "windows": "npm run build && electron-builder --win --dir --x64 --publish never && node test-desktop.cjs release/win-unpacked/Fotograma.exe && powershell.exe -NoProfile -File shortcuts.ps1",
     "dist": "electron-builder --win portable --x64",
     "test": "node test-desktop.cjs",
     "test:all": "npm test && node test-record.cjs && node test-area.cjs && node test-browser.cjs",

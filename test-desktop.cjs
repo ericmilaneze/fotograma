@@ -16,6 +16,7 @@ fs.copyFileSync('sample.gif',input);
   p.setDefaultTimeout(6000);
   p.on('pageerror',console.error);
   await p.waitForSelector('.tile');
+  assert.equal(await p.innerText('#version'),'v'+require('./package.json').version);
   await p.selectOption('#language','en');
   assert.equal(await p.innerText('#open'),'Open GIF');
   assert.equal(await p.innerText('#diff'),'Distinct');

@@ -48,6 +48,16 @@ npm ci
 npm start
 ```
 
+### Local Windows shortcuts and versioning
+
+Close Fotograma and run `npm run windows` from the project directory after installing dependencies. This builds the unpacked x64 app at `release/win-unpacked/Fotograma.exe`, checks the packaged editor and creates or refreshes **Fotograma** shortcuts on the desktop and in the current user's Start menu. The script reads both shortcuts back to verify the target and version. Press the Windows key, type **Fotograma** and press Enter to launch it.
+
+Keep the project and the entire `release/win-unpacked` directory in place. For updates, run the same command again. The portable build is only needed for distribution. To restore just the shortcuts, run `powershell.exe -NoProfile -File shortcuts.ps1` after building.
+
+The header in both editions displays the version from `package.json`. For a new release, run `npm version patch --no-git-tag-version` for fixes or `npm version minor --no-git-tag-version` for features. This updates the package and lockfile together. Run `npm run test:all` and `npm run windows` before committing. Git tracks individual builds between releases. Publish releases manually with a matching tag such as `v1.2.0`.
+
+### Build commands
+
 - `npm run build` bundles the HTML template, CSS, JavaScript, sample and GIF encoder into `Fotograma.html`.
 - `npm run dist` builds the Windows x64 portable executable at `release/Fotograma.exe`. Run it on Windows with the previous executable closed.
 
@@ -61,7 +71,7 @@ Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `np
 
 To run one suite, run `npm run build` first, then choose a command below.
 
-- `node test-desktop.cjs` checks opening, zoom, filtering, frame selection, editing, export and reopening. The shortcut `npm test` also rebuilds the HTML.
+- `node test-desktop.cjs` checks the displayed version against the package, opening, zoom, filtering, frame selection, editing, export and reopening. The shortcut `npm test` also rebuilds the HTML.
 - `node test-record.cjs` captures a two-color Electron window, checks cancellation, crops the red region, waits for automatic stop and verifies the saved GIF's dimensions and color.
 - `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, Esc, the cropped pixels, manual stop and cleanup without recording your desktop.
 - `node test-browser.cjs` uses synthetic video in Edge to check scaling, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
