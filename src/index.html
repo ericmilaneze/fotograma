@@ -56,11 +56,13 @@
  <div id="setup" hidden>
   <div id="crop"><canvas id="preview"></canvas><div id="region"></div></div>
   <div class="row wrap">
+   <button id="pickArea" hidden>Selecionar área na tela</button>
    <button id="resetCrop">Área inteira</button>
    <output id="dimensions"></output>
-   <label class="push"><span>Duração</span><select id="seconds"><option value="3">3 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="15">15 s</option></select></label>
+   <label class="push"><span>Duração</span><select id="seconds"><option value="0" selected>Até eu parar</option><option value="3">3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option></select></label>
    <button id="startCapture" class="primary">Iniciar gravação</button>
   </div>
+  <p id="stopHelp"></p>
  </div>
  <button id="stopCapture" class="primary" hidden>Parar e editar</button>
 </dialog>

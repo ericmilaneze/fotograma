@@ -1,0 +1,114 @@
+const { _electron } = require("playwright-core");
+const assert = require("node:assert/strict");
+
+(async () => {
+  const packaged = process.argv[2];
+  const app = await _electron.launch({
+    executablePath: packaged
+      ? require("node:path").resolve(packaged)
+      : require("electron"),
+    args: packaged ? [] : ["."],
+    timeout: 25000,
+  });
+  try {
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(10000);
+    await page.waitForSelector(".tile");
+    await page.selectOption("#language", "pt-BR");
+    await app.evaluate(
+      ({ desktopCapturer, screen, nativeImage, globalShortcut, dialog }) => {
+        desktopCapturer.getSources = async () => [
+          {
+            id: "screen:test",
+            display_id: String(screen.getPrimaryDisplay().id),
+            name: "Test",
+            thumbnail: nativeImage.createEmpty(),
+          },
+        ];
+        dialog.showMessageBoxSync = () => 1;
+        globalShortcut.register = (key, fn) => {
+          global.testShortcut = { key, fn };
+          return true;
+        };
+        globalShortcut.unregister = () => {
+          global.testShortcut = null;
+        };
+      },
+    );
+    await page.evaluate(() => {
+      navigator.mediaDevices.getDisplayMedia = async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 800;
+        canvas.height = 600;
+        const ctx = canvas.getContext("2d");
+        setInterval(() => {
+          ctx.fillStyle = "blue";
+          ctx.fillRect(0, 0, 800, 600);
+          ctx.fillStyle = "red";
+          ctx.fillRect(400, 0, 400, 600);
+        }, 50);
+        window.testStream = canvas.captureStream(20);
+        return window.testStream;
+      };
+    });
+    await page.click("#record");
+    const opened = app.waitForEvent("window", { timeout: 10000 });
+    await page.click("#sources button");
+    const overlay = await opened;
+    await overlay.waitForSelector("output", { timeout: 5000 });
+    const { width, height } = await overlay.locator("body").boundingBox();
+    await overlay.mouse.move(width * 0.9, height * 0.8);
+    await overlay.mouse.down();
+    await overlay.mouse.move(width * 0.6, height * 0.2);
+    await overlay.waitForSelector("#box:visible", { timeout: 5000 });
+    await overlay.mouse.up();
+    await page.waitForSelector("#setup:visible");
+    const dimensions = await page.innerText("#dimensions");
+    const [w, h] = dimensions.match(/\d+/g).map(Number);
+    assert(Math.abs(w - 240) <= 2 && Math.abs(h - 360) <= 2, dimensions);
+    const reopened = app.waitForEvent("window", { timeout: 10000 });
+    await page.click("#pickArea");
+    const again = await reopened;
+    await again.waitForSelector("output", { timeout: 5000 });
+    await again.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.hidden);
+    assert.equal(await page.innerText("#dimensions"), dimensions);
+    assert.equal(await page.inputValue("#seconds"), "0");
+    await page.click("#startCapture");
+    await page.waitForFunction(
+      () => !document.getElementById("stopCapture").hidden,
+      null,
+      { polling: 100 },
+    );
+    await page.waitForTimeout(600);
+    const key = await app.evaluate(() => {
+      const { key, fn } = global.testShortcut;
+      fn();
+      return key;
+    });
+    assert.equal(key, "Ctrl+Shift+F9");
+    await page.waitForSelector("#name:text('Gravação.gif')");
+    assert.equal(await app.evaluate(() => global.testShortcut), null);
+    assert.equal(
+      await page.evaluate(
+        () => window.testStream.getVideoTracks()[0].readyState,
+      ),
+      "ended",
+    );
+    assert((await page.locator(".tile").count()) > 1);
+    const pixel = await page.evaluate(() =>
+      Array.from(
+        document
+          .getElementById("screen")
+          .getContext("2d")
+          .getImageData(2, 2, 1, 1).data,
+      ),
+    );
+    assert(pixel[0] > 240 && pixel[2] < 10);
+    console.log(
+      "OK: desktop area selection, Esc, manual stop and shortcut cleanup.",
+    );
+  } finally {
+    await app.close();
+  }
+})();

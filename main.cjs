@@ -4,6 +4,10 @@ const {
   ipcMain,
   dialog,
   desktopCapturer,
+  globalShortcut,
+  screen,
+  Tray,
+  nativeImage,
 } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -25,7 +29,77 @@ function trusted(event) {
 }
 
 let sources = [],
-  chosen;
+  chosen,
+  displayId,
+  overlay,
+  tray,
+  registered = false;
+const shortcut = "Ctrl+Shift+F9";
+function stopControls() {
+  if (registered) globalShortcut.unregister(shortcut);
+  registered = false;
+  tray?.destroy();
+  tray = null;
+  if (!win.isDestroyed()) win.setProgressBar(-1);
+}
+ipcMain.handle("controls", (event) => {
+  if (!trusted(event)) return false;
+  stopControls();
+  const stop = () => win.webContents.send("stop-recording");
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "icon.ico")));
+  tray.on("click", stop);
+  registered = globalShortcut.register(shortcut, stop);
+  tray.setToolTip(
+    (english ? "Fotograma: Stop and edit" : "Fotograma: Parar e editar") +
+      (registered ? " (Ctrl+Shift+F9)" : ""),
+  );
+  win.setProgressBar(2);
+  return registered;
+});
+ipcMain.handle("select-area", async (event) => {
+  if (!trusted(event) || overlay || !displayId) return null;
+  const display = screen
+    .getAllDisplays()
+    .find((d) => String(d.id) === displayId);
+  if (!display) return null;
+  const picker = (overlay = new BrowserWindow({
+    ...display.bounds,
+    frame: false,
+    transparent: true,
+    show: false,
+    skipTaskbar: true,
+    resizable: false,
+    alwaysOnTop: true,
+    enableLargerThanScreen: true,
+    webPreferences: {
+      preload: path.join(__dirname, "area.cjs"),
+      sandbox: true,
+    },
+  }));
+  picker.setAlwaysOnTop(true, "screen-saver");
+  return new Promise((resolve) => {
+    let result = null;
+    function selected(e, area) {
+      if (e.sender !== picker.webContents) return;
+      result = area;
+      picker.close();
+    }
+    ipcMain.on("area-selected", selected);
+    picker.once("closed", () => {
+      ipcMain.removeListener("area-selected", selected);
+      overlay = null;
+      resolve(result);
+    });
+    picker
+      .loadFile("area.html", { query: { lang: english ? "en" : "pt" } })
+      .then(() => {
+        if (picker.isDestroyed()) return;
+        picker.setBounds(display.bounds);
+        picker.show();
+      })
+      .catch(() => picker.destroy());
+  });
+});
 ipcMain.handle("sources", async (event) => {
   if (!trusted(event)) return [];
   const list = await desktopCapturer.getSources({
@@ -42,6 +116,11 @@ ipcMain.handle("sources", async (event) => {
 ipcMain.handle("choose", (event, id) => {
   if (!trusted(event)) return false;
   chosen = sources.find((source) => source.id === id);
+  displayId = chosen?.display_id;
+  if (!id) {
+    overlay?.close();
+    stopControls();
+  }
   sources = [];
   return !!chosen;
 });
@@ -110,6 +189,15 @@ app.whenReady().then(() => {
     },
   });
   win.removeMenu();
+  win.on("closed", () => {
+    overlay?.close();
+    stopControls();
+  });
+  win.webContents.on("render-process-gone", () => {
+    overlay?.close();
+    stopControls();
+    if (win.isMinimized()) win.restore();
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.session.setDisplayMediaRequestHandler((request, callback) => {

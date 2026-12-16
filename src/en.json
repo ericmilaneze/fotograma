@@ -1,5 +1,11 @@
 {
   "Gravar tela": "Record screen",
+  "Selecionar área na tela": "Select area on screen",
+  "Até eu parar": "Until I stop",
+  "Para parar, pressione Ctrl+Shift+F9 ou clique no ícone do Fotograma ao lado do relógio.": "To stop, press Ctrl+Shift+F9 or click the Fotograma icon in the system tray.",
+  "Atalho indisponível. Para parar, clique no ícone do Fotograma ao lado do relógio.": "Shortcut unavailable. To stop, click the Fotograma icon in the system tray.",
+  "Para terminar, volte aqui e clique em Parar e editar.": "To finish, return here and click Stop and edit.",
+  "Em gravações longas, a taxa de quadros diminui para preservar a duração.": "Long recordings use fewer frames per second to preserve the full duration.",
   "Cancelar": "Cancel",
   "Área inteira": "Full area",
   "Duração": "Duration",

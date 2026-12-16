@@ -31,5 +31,20 @@ try{
  assert.equal(await p.evaluate(()=>testStream.getVideoTracks()[0].readyState),"ended");
  assert(await p.locator(".tile").count()>=4);
  console.log("OK Edge, simulated video, scaling, early stop, track released");
+ p.once("dialog", dialog => dialog.accept());
+ await p.click("#record");
+ await p.waitForSelector("#setup:visible");
+ assert.equal(await p.inputValue("#seconds"),"0");
+ await p.click("#startCapture");
+ await p.waitForSelector("#stopCapture:visible");
+ await p.waitForTimeout(18500);
+ await p.click("#stopCapture");
+ await p.waitForSelector("#recorder",{state:"hidden"});
+ const delays=await p.locator(".tile .duration").evaluateAll(nodes=>nodes.map(n=>Number(n.value)));
+ assert(delays.length <= 162);
+ const duration=delays.reduce((sum,ms)=>sum+ms,0);
+ assert(duration >= 17500 && duration <= 20500, String(duration));
+ assert.equal(await p.evaluate(()=>testStream.getVideoTracks()[0].readyState),"ended");
+ console.log("OK: manual recording beyond 15 seconds, bounded frames and playback duration.");
 }finally{await b.close()}
 })();

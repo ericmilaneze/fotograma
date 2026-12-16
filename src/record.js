@@ -66,7 +66,19 @@ function setupCrop(width, height) {
   };
   $("resetCrop").onclick = () => select(0, 0, width, height);
   $("resetCrop").click();
-  return () => area;
+  return {
+    current: () => area,
+    apply([left, top, right, bottom]) {
+      const x = Math.round(left * width),
+        y = Math.round(top * height);
+      select(
+        x,
+        y,
+        Math.max(1, Math.round(right * width) - x),
+        Math.max(1, Math.round(bottom * height) - y),
+      );
+    },
+  };
 }
 
 export function record() {
@@ -91,16 +103,29 @@ export function record() {
       clearTimeout(timer);
       video.srcObject?.getTracks().forEach((track) => track.stop());
       video.srcObject = null;
+      desktop?.onStop(null);
       desktop?.choose(null);
       if (hidden) minimize(false);
       sources.replaceChildren();
       preview.width = 0;
       dialog.close();
       $("startCapture").onclick =
+        $("pickArea").onclick =
         $("stopCapture").onclick =
         $("cancelCapture").onclick =
         dialog.oncancel =
           null;
+      if (result?.length) {
+        const end = performance.now();
+        result.forEach((frame, i) => {
+          const next = result[i + 1]?.time ?? end;
+          frame.id = i + 1;
+          frame.delay = frame.original = Math.min(
+            655350,
+            Math.max(20, Math.round((next - frame.time) / 10) * 10),
+          );
+        });
+      }
       if (error)
         reject(
           Error(
@@ -111,7 +136,7 @@ export function record() {
         );
       else resolve(result);
     }
-    function start(area) {
+    async function start(area) {
       $("setup").hidden = true;
       hint.textContent = t("A gravação começa em 2 segundos…");
       const duration = Number($("seconds").value) * 1000;
@@ -119,26 +144,62 @@ export function record() {
       canvas.width = area.width;
       canvas.height = area.height;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      // Keep both the raw pixels and the editor's thumbnail count bounded.
+      const capacity =
+        2 * Math.floor(Math.min(600, 75000000 / (area.width * area.height)));
+      let began,
+        spacing = interval;
+      if (desktop) {
+        desktop.onStop(() => finish(frames));
+        const shortcut = await desktop.controls();
+        if (done) return;
+        if (!shortcut) {
+          hint.textContent = t(
+            "Atalho indisponível. Para parar, clique no ícone do Fotograma ao lado do relógio.",
+          );
+          await wait(2500);
+          if (done) return;
+        }
+      }
       minimize(true);
-      let began, last;
       function tick() {
         try {
           const now = performance.now();
           began ??= now;
           const elapsed = now - began;
-          if (elapsed >= duration || frames.length >= duration / interval) {
+          if (
+            duration &&
+            (elapsed >= duration || frames.length >= duration / interval)
+          ) {
             finish(frames);
             return;
           }
           $("stopCapture").hidden = false;
           hint.textContent =
-            t("Gravando… ") + Math.ceil((duration - elapsed) / 1000) + " s";
+            t("Gravando… ") +
+            (duration
+              ? Math.ceil((duration - elapsed) / 1000)
+              : Math.floor(elapsed / 1000)) +
+            " s";
           // Stop if resizing the source would expose content outside the crop.
           if (
             video.videoWidth !== preview.width ||
             video.videoHeight !== preview.height
           ) {
             finish(frames, !frames.length);
+            return;
+          }
+          // Keep timestamps across compaction so the GIF still plays in real time.
+          if (frames.length === capacity) {
+            for (let i = 0; i < capacity / 2; i++) frames[i] = frames[2 * i];
+            frames.length = capacity / 2;
+            spacing *= 2;
+          }
+          if (frames.length && now - frames.at(-1).time < spacing - 5) {
+            timer = setTimeout(
+              tick,
+              Math.min(interval, spacing - (now - frames.at(-1).time)),
+            );
             return;
           }
           ctx.drawImage(
@@ -153,18 +214,9 @@ export function record() {
             canvas.height,
           );
           const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const previous = frames.at(-1);
-          if (previous)
-            previous.delay = previous.original = Math.max(
-              20,
-              Math.round((now - last) / 10) * 10,
-            );
-          last = now;
           frames.push({
             data,
-            id: frames.length + 1,
-            delay: interval,
-            original: interval,
+            time: now,
             pixels: new Uint32Array(data.data.buffer),
           });
           timer = setTimeout(
@@ -205,13 +257,37 @@ export function record() {
         preview.width = video.videoWidth;
         preview.height = video.videoHeight;
         preview.getContext("2d").drawImage(video, 0, 0);
-        if (hidden) minimize(false);
-        const getArea = setupCrop(preview.width, preview.height);
+        const crop = setupCrop(preview.width, preview.height);
         hint.textContent = t(
           "Arraste na prévia para recortar ou mantenha a área inteira. A gravação começa 2 s após o clique.",
         );
+        $("stopHelp").textContent =
+          (desktop
+            ? t(
+                "Para parar, pressione Ctrl+Shift+F9 ou clique no ícone do Fotograma ao lado do relógio.",
+              )
+            : t("Para terminar, volte aqui e clique em Parar e editar.")) +
+          " " +
+          t(
+            "Em gravações longas, a taxa de quadros diminui para preservar a duração.",
+          );
+        async function pickArea() {
+          if (!hidden) minimize(true);
+          try {
+            const rect = await desktop.selectArea();
+            if (!done && rect) crop.apply(rect);
+          } finally {
+            if (!done) minimize(false);
+          }
+        }
+        $("pickArea").hidden = !id?.startsWith("screen:");
+        $("pickArea").onclick = () =>
+          pickArea().catch(() => finish(null, true));
+        if (!$("pickArea").hidden) await pickArea();
+        if (done) return;
         $("setup").hidden = false;
-        $("startCapture").onclick = () => start(getArea());
+        $("startCapture").onclick = () =>
+          start(crop.current()).catch(() => finish(null, true));
       } catch (error) {
         if (!done) finish(null, !!desktop || error.name !== "NotAllowedError");
       }
