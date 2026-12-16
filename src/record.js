@@ -1,22 +1,45 @@
-import { t } from "./i18n.js";
+import { t, locale } from "./i18n.js";
 import { cropEditor } from "./crop.js";
 
 const $ = (id) => document.getElementById(id);
 const desktop = window.fotograma;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const interval = 100;
+const limits = { 1080: 1920, 720: 1280, 480: 854, 360: 640 };
+
+function outputScale({ w, h }, resolution) {
+  if (resolution === "original") return 1;
+  if (resolution === "half") return 0.5;
+  return Math.min(1, limits[resolution] / w, Number(resolution) / h);
+}
 
 function setupCrop(width, height) {
   let area;
-  const editor = cropEditor($("crop"), $("region"), width, height, (rect) => {
-    const scale = Math.min(1, 1280 / rect.w, 720 / rect.h);
+  function configure(rect) {
+    const scale = outputScale(rect, $("resolution").value);
     area = {
       ...rect,
       width: Math.max(1, Math.round(rect.w * scale)),
       height: Math.max(1, Math.round(rect.h * scale)),
+      fps: Number($("fps").value),
+      colors: Number($("quality").value),
+      duration: Number($("seconds").value) * 1000,
     };
+    // Keep both raw pixels and the editor's thumbnail count bounded.
+    area.capacity =
+      2 * Math.floor(Math.min(600, 75000000 / (area.width * area.height)));
+    const seconds = area.capacity / area.fps;
+    $("startCapture").disabled = !area.capacity;
+    $("rateHint").textContent = !area.capacity
+      ? t("Escolha uma resolução menor para gravar esta área.")
+      : !area.duration || seconds * 1000 < area.duration
+        ? t("O FPS pode cair após cerca de ") +
+          seconds.toLocaleString(locale(), { maximumFractionDigits: 1 }) +
+          " s."
+        : "";
     $("dimensions").value = area.width + " × " + area.height + " px";
-  });
+  }
+  const editor = cropEditor($("crop"), $("region"), width, height, configure);
+  $("captureSettings").onchange = () => configure(editor.current());
   $("resetCrop").onclick = () =>
     editor.set({ x: 0, y: 0, w: width, h: height });
   $("resetCrop").click();
@@ -31,6 +54,7 @@ export function record() {
   const sources = $("sources");
   const hint = $("hint");
   const frames = [];
+  let colors;
   let pausedAt = null,
     pausedTime = 0;
   const recordingTime = () => (pausedAt ?? performance.now()) - pausedTime;
@@ -55,6 +79,7 @@ export function record() {
       sources.replaceChildren();
       preview.width = 0;
       dialog.close();
+      $("captureSettings").onchange = null;
       $("startCapture").onclick =
         $("pauseCapture").onclick =
         $("pickArea").onclick =
@@ -64,13 +89,16 @@ export function record() {
           null;
       if (result?.length) {
         const end = recordingTime();
+        // Round cumulative time to GIF centiseconds so 15/30 FPS don't drift.
+        let written = result[0].time;
         result.forEach((frame, i) => {
           const next = result[i + 1]?.time ?? end;
           frame.id = i + 1;
           frame.delay = frame.original = Math.min(
             655350,
-            Math.max(20, Math.round((next - frame.time) / 10) * 10),
+            Math.max(20, Math.round((next - written) / 10) * 10),
           );
+          written += frame.delay;
         });
       }
       if (error)
@@ -81,21 +109,22 @@ export function record() {
             ),
           ),
         );
-      else resolve(result);
+      else resolve(result?.length ? { frames: result, colors } : null);
     }
     async function start(area) {
       $("setup").hidden = true;
       hint.textContent = t("A gravação começa em 2 segundos…");
-      const duration = Number($("seconds").value) * 1000;
+      const { duration, capacity, fps } = area;
+      colors = area.colors;
+      const interval = 1000 / fps;
       const canvas = document.createElement("canvas");
       canvas.width = area.width;
       canvas.height = area.height;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      // Keep both the raw pixels and the editor's thumbnail count bounded.
-      const capacity =
-        2 * Math.floor(Math.min(600, 75000000 / (area.width * area.height)));
+      ctx.imageSmoothingQuality = "high";
       let began,
         lastSecond,
+        due = 0,
         spacing = interval;
       function updateClock(elapsed, force = false) {
         const seconds = Math.floor(elapsed / 1000);
@@ -146,10 +175,7 @@ export function record() {
           const now = recordingTime();
           began ??= now;
           const elapsed = now - began;
-          if (
-            duration &&
-            (elapsed >= duration || frames.length >= duration / interval)
-          ) {
+          if (duration && elapsed >= duration) {
             finish(frames);
             return;
           }
@@ -163,18 +189,15 @@ export function record() {
             finish(frames, !frames.length);
             return;
           }
+          if (elapsed < due) {
+            timer = setTimeout(tick, Math.min(200, Math.ceil(due - elapsed)));
+            return;
+          }
           // Keep timestamps across compaction so the GIF still plays in real time.
           if (frames.length === capacity) {
             for (let i = 0; i < capacity / 2; i++) frames[i] = frames[2 * i];
             frames.length = capacity / 2;
             spacing *= 2;
-          }
-          if (frames.length && now - frames.at(-1).time < spacing - 5) {
-            timer = setTimeout(
-              tick,
-              Math.min(interval, spacing - (now - frames.at(-1).time)),
-            );
-            return;
           }
           ctx.drawImage(
             video,
@@ -193,9 +216,15 @@ export function record() {
             time: now,
             pixels: new Uint32Array(data.data.buffer),
           });
+          // Follow the target cadence without taking bursts after a slow frame.
+          due = Math.max(due + spacing, elapsed + spacing * 0.75);
+          if (duration) due = Math.min(due, duration);
           timer = setTimeout(
             tick,
-            Math.max(0, interval - (recordingTime() - now)),
+            Math.max(
+              0,
+              Math.min(200, Math.ceil(began + due - recordingTime())),
+            ),
           );
         } catch {
           finish(null, true);
@@ -242,9 +271,7 @@ export function record() {
               )
             : t("Para terminar, volte aqui e clique em Parar e editar.")) +
           " " +
-          t(
-            "Em gravações longas, a taxa de quadros diminui para preservar a duração.",
-          );
+          t("Menos cores podem reduzir o tamanho do GIF.");
         async function pickArea() {
           if (!hidden) minimize(true);
           try {

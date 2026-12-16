@@ -443,7 +443,9 @@ function metadata(bytes) {
   return { delays, loops };
 }
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
-function openFrames(list, name, loops, demo, unsaved) {
+let paletteLimit = 256;
+function openFrames(list, name, loops, demo, unsaved, colors = 256) {
+  paletteLimit = colors;
   ctx.canvas.width = list[0].data.width;
   ctx.canvas.height = list[0].data.height;
   frames = list;
@@ -473,8 +475,16 @@ $("record").onclick = async () => {
   pause();
   lock(true);
   try {
-    const list = await record();
-    if (list?.length) openFrames(list, t("Gravação.gif"), 0, false, true);
+    const capture = await record();
+    if (capture)
+      openFrames(
+        capture.frames,
+        t("Gravação.gif"),
+        0,
+        false,
+        true,
+        capture.colors,
+      );
   } catch (error) {
     message(error.message);
   } finally {
@@ -593,8 +603,11 @@ function indexed(f, transparent) {
     const key = f.pixels[i];
     if (!key) continue;
     if (!map.has(key)) {
-      if (palette.length === 256) {
-        const colors = quantize(rgba, transparent ? 255 : 256);
+      if (palette.length === paletteLimit) {
+        const colors = quantize(
+          rgba,
+          transparent ? paletteLimit - 1 : paletteLimit,
+        );
         const approx = applyPalette(rgba, colors);
         if (transparent) {
           colors.unshift([0, 0, 0]);

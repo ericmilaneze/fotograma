@@ -17,13 +17,19 @@ Launch without a file to try the sailboat example. Use the language menu in the 
 
 1. Click **Record screen** and choose a screen or a window. In Chrome or Edge, use the browser's sharing picker.
 2. In the Windows app, choosing a screen opens a crosshair on that monitor. Drag to draw a rectangle. Drag inside it to move it, pull an edge or corner to resize it, or drag outside to draw a new rectangle. Click **Use area** or press Enter to confirm. Esc returns to the previous selection. **Select area on screen** reopens the current crop. The same mouse controls work on the still preview for screens, windows and browsers. **Full area** resets the crop. The monitor shows the selected source dimensions and the preview shows the scaled GIF dimensions.
-3. Leave **Until I stop** selected for manual recording, or choose a timer of 3, 5, 10 or 15 seconds. Click **Start recording**. You have two seconds to switch to the content. The Windows app minimizes automatically. In a browser, move the editor outside the recorded area.
+3. Choose **FPS**, **Maximum resolution** and **GIF quality**. Leave **Until I stop** selected for manual recording, or choose a timer of 3, 5, 10 or 15 seconds. Click **Start recording**. You have two seconds to switch to the content. The Windows app minimizes automatically. In a browser, move the editor outside the recorded area.
 4. On Windows, drag the floating timer by its grip. Click **Pause** and **Resume** to skip a stretch of time. **Stop** opens the captured frames for editing, even while paused. You can also press **Ctrl+Shift+F9** or click the Fotograma icon in the system tray. In the browser, use **Pause**, **Resume** and **Stop and edit** in the recording dialog.
 5. Review the frames and click **Save GIF**. To discard a take while recording, return to the recording dialog and click **Cancel** or press Esc.
 
 The floating toolbar appears when the first frame is captured. Its timer and the optional recording limit both exclude pauses. Fotograma places the toolbar outside the selected screen area when space allows, then tries another monitor. It also requests Windows capture exclusion for the toolbar before showing it. The browser edition has no separate toolbar.
 
-The selected source is shared locally from preview until you finish or cancel. Only the cropped frames enter the editor. Recording is silent and starts at 10 frames per second. Large selections scale down proportionally to fit 1280 × 720. For long takes, Fotograma keeps every other frame and halves the sampling rate each time it reaches 150 million pixels or 1,200 frames. Playback keeps the elapsed time, but brief movements can disappear. Keep the source window open and at the same size. If the capture dimensions change, recording stops.
+### Recording settings
+
+- **FPS** targets 5, 10 (default), 15, 20, 25 or 30 frames per second. Higher rates capture smoother motion when the source and computer can keep up.
+- **Maximum resolution** keeps the original crop, halves both dimensions or fits the crop inside 1920 × 1080, 1280 × 720 (default), 854 × 480 or 640 × 360. The preview shows the actual output dimensions. Smaller crops are never enlarged.
+- **GIF quality** limits the palette per frame when saving a recording. High uses up to 256 colors (default), Medium 128 and Compact 64. Fewer colors can reduce file size but may introduce visible bands in gradients. This setting does not affect GIFs opened from disk.
+
+The selected source is shared locally from preview until you finish or cancel. Only the cropped frames enter the editor. Recording is silent. The preview estimates when memory limits may reduce the frame rate. For long takes, Fotograma keeps every other frame and halves the sampling rate each time it reaches 150 million pixels or 1,200 frames. Playback keeps the elapsed time, but brief movements can disappear. Keep the source window open and at the same size. If the capture dimensions change, recording stops.
 
 ## Trim a GIF without deleting frames
 
@@ -70,7 +76,7 @@ The Windows workflow tests changes on pushes and pull requests. A manual run als
 
 ## Tests
 
-Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `npm ci` from the project directory after cloning. Run `npm run test:all` to rebuild the HTML and run all four suites. Each prints an `OK` line on success.
+Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `npm ci` from the project directory after cloning. Run `npm run test:all` to rebuild the HTML and run all five suites. Each prints an `OK` line on success.
 
 To run one suite, run `npm run build` first, then choose a command below.
 
@@ -78,6 +84,7 @@ To run one suite, run `npm run build` first, then choose a command below.
 - `node test-record.cjs` captures a two-color Electron window, checks cancellation, crops the red region, moves the toolbar over it and verifies every pixel of every exported frame after automatic stop. It also tests stopping from the toolbar during a pause.
 - `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, moving, resizing from edges and corners, confirmation, reopening, Esc, the cropped pixels, toolbar placement, Windows capture exclusion via `GetWindowDisplayAffinity`, pause timing, resuming, manual stop and cleanup without recording your desktop.
 - `node test-browser.cjs` uses synthetic video in Edge to check preview scaling, dragging against the capture boundaries, corner resizing, resetting the crop, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
+- `node test-settings.cjs` records a synthetic gradient in Edge. It checks defaults, resolution presets and the frame rate warning, then reads the exported GIF's dimensions, frame count, delays and color tables.
 
 To check the packaged editor, run `npm run dist` followed by `node test-desktop.cjs release/win-unpacked/Fotograma.exe` and `node test-area.cjs release/win-unpacked/Fotograma.exe`.
 

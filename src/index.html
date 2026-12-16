@@ -60,7 +60,24 @@
    <button id="pickArea" hidden>Selecionar área na tela</button>
    <button id="resetCrop">Área inteira</button>
    <output id="dimensions"></output>
-   <label class="push"><span>Duração</span><select id="seconds"><option value="0" selected>Até eu parar</option><option value="3">3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option></select></label>
+   <small id="rateHint" class="push" role="status"></small>
+  </div>
+  <div id="captureSettings">
+   <label>FPS<select id="fps"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>25</option><option>30</option></select></label>
+   <label><span>Resolução máxima</span><select id="resolution">
+    <option value="original">Original</option>
+    <option value="half">50% do recorte</option>
+    <option value="1080">1920 × 1080</option>
+    <option value="720" selected>1280 × 720</option>
+    <option value="480">854 × 480</option>
+    <option value="360">640 × 360</option>
+   </select></label>
+   <label><span>Qualidade do GIF</span><select id="quality">
+    <option value="256" selected>Alta · 256 cores</option>
+    <option value="128">Média · 128 cores</option>
+    <option value="64">Compacta · 64 cores</option>
+   </select></label>
+   <label><span>Duração</span><select id="seconds"><option value="0" selected>Até eu parar</option><option value="3">3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option></select></label>
    <button id="startCapture" class="primary">Iniciar gravação</button>
   </div>
   <p id="stopHelp"></p>
