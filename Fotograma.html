@@ -35,7 +35,15 @@ hr{border:0;border-top:1px solid var(--line);margin:2px 0}
 .tile.active{border-color:var(--lime)}.tile.chosen{background:#414c32}
 .tile:hover{box-shadow:0 0 0 1px #bbb}
 .tile canvas{width:100%;height:74px;display:block;object-fit:contain;border-radius:5px;background:#121315;image-rendering:pixelated}
-.tile input{position:absolute;left:6px;top:6px;width:18px;height:18px;cursor:pointer;box-shadow:0 0 3px #000}
+.tile input[type=checkbox]{position:absolute;left:6px;top:6px;width:18px;height:18px;cursor:pointer;box-shadow:0 0 3px #000}
+.timing{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.duration{width:88px;background:#101113;border:1px solid #414448;color:inherit;border-radius:6px;font:14px Consolas,monospace;text-align:right;padding:6px}
+.duration:focus{outline:1px solid var(--lime)}
+.tile label{gap:4px;margin:5px 2px 1px;color:var(--muted);font-size:12px}
+.tile .duration{width:100%;min-width:0;padding:4px 2px}
+.tile .changed{color:var(--lime)}
+#status{pointer-events:none}
+@media(max-width:540px){header strong{display:none}}
 .tile div{padding:6px 4px 2px;font:12px Consolas,monospace;display:flex;justify-content:space-between}
 .tile span{color:var(--muted)}#remove{color:#ffa5a5;border-color:#663c42;background:#3a252a}
 #status{position:fixed;top:75px;left:50%;transform:translateX(-50%);background:#fff;color:#191a1e;border-radius:9px;padding:14px 24px;box-shadow:0 6px 26px #0007;z-index:5}
@@ -72,11 +80,11 @@ hr{border:0;border-top:1px solid var(--line);margin:2px 0}
 <aside>
 <div><h3 id="name"></h3><p id="info"></p></div>
 <hr>
-<h2>Reprodução</h2>
+<h2>Reprodução e exportação</h2>
 <div class="tabs"><button id="all">Todos</button><button id="diff">Diferentes</button></div>
 <label for="limit">Diferença mínima <span class="push pill"><input id="limit" type="number" min="0" max="100" value="4" step="0.1">%</span></label>
 <input type="range" min="0" max="100" step=".1" value="4" id="range" aria-label="Diferença mínima em porcentagem">
-<p>Compara os pixels com o último quadro considerado diferente. O filtro só afeta a prévia.</p>
+<p>O GIF salvo inclui só os quadros exibidos no modo escolhido. A comparação usa o último quadro considerado diferente.</p>
 <output id="result"></output>
 <button style="margin-top:auto" id="similar">Selecionar semelhantes</button>
 </aside></div>
@@ -85,6 +93,12 @@ hr{border:0;border-top:1px solid var(--line);margin:2px 0}
 <button class="push flat" id="clear">Limpar seleção</button>
 <button id="undo"><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h11q7 0 7 8"/></svg>Desfazer</button>
 <button id="remove"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Excluir</button></div>
+<div class="row wrap timing">
+ <label>Duração por quadro <input id="general" class="duration" type="number" min="20" max="655350" step="10" placeholder="Vários"> ms</label>
+ <button id="applyTime" title="Inclui os quadros ocultos pelo filtro">Aplicar a todos</button>
+ <button id="restoreTime" class="flat">Restaurar tempos originais</button>
+ <small class="push">Ajuste cada duração abaixo da miniatura. 1.000 ms = 1 s</small>
+</div>
 <div id="strip"></div>
 <p>Clique na imagem ou em uma miniatura para ampliar. Marque as caixas para selecionar vários quadros ou use Shift + clique para um intervalo.</p>
 </article>
@@ -168,7 +182,7 @@ function message(s,sticky=false){
 }
 function lock(on){
  busy=on;document.querySelector('main').inert=on;
- $('open').disabled=on;$('save').disabled=on||!history.length;
+ $('open').disabled=on;$('save').disabled=on||!shown.length;
 }
 function pause(){
  clearTimeout(timer);timer=null;
@@ -209,8 +223,43 @@ function selection(){
  $('clear').disabled=!selected.size;
  $('remove').disabled=!selected.size||selected.size===frames.length;
  $('remove').title=selected.size===frames.length?'Mantenha pelo menos um quadro':'Excluir selecionados (Delete)';
- $('undo').disabled=!history.length;$('save').disabled=busy||!history.length;
+ $('undo').disabled=!history.length;$('save').disabled=busy||!shown.length;
 }
+function checkpoint(){
+ pause();
+ history.push({frames,id:shown[position].id,delays:frames.map(f=>f.delay)});
+ dirty=true;
+}
+function updateTimes(){
+ const first=frames[0].delay;
+ $('general').value=frames.every(f=>f.delay===first)?first:'';
+ $('restoreTime').disabled=frames.every(f=>f.delay===f.original);
+ for(const f of frames){
+  f.field.value=f.delay;
+  f.field.classList.toggle('changed',f.delay!==f.original);
+ }
+ const seconds=shown.reduce((sum,f)=>sum+f.delay,0)/1000;
+ $('info').textContent=ctx.canvas.width+' × '+ctx.canvas.height+' px · '+shown.length+' quadros · '+seconds.toLocaleString('pt-BR')+' s';
+ $('save').lastChild.textContent=filtered?'Salvar GIF · '+shown.length+' diferentes':'Salvar GIF · '+shown.length;
+ $('save').title='Salvar '+shown.length+' quadro(s) com as durações indicadas';
+}
+function applyTimes(value,target=null){
+ if(value===''){updateTimes();message('Informe uma duração em milissegundos.');return}
+ const delay=Math.min(655350,Math.max(20,Math.round(Number(value)/10)*10));
+ if(value!==null&&delay!==Number(value))message('Ajustado para '+delay+' ms. Use múltiplos de 10 entre 20 e 655.350 ms.');
+ const next=f=>value===null?f.original:delay;
+ const items=target?[target]:frames;
+ if(items.some(f=>f.delay!==next(f))){
+  checkpoint();
+  for(const f of items)f.delay=next(f);
+  selection();
+ }
+ updateTimes();
+}
+$('applyTime').onclick=()=>applyTimes($('general').value);
+$('general').onkeydown=e=>{if(e.key==='Enter')$('applyTime').click()};
+$('restoreTime').onclick=()=>applyTimes(null);
+$('speed').title='Velocidade apenas da prévia. Para salvar, edite a duração dos quadros.';
 function thumbnail(f){
  const tile=f.tile=document.createElement('div');tile.className='tile';
  const thumb=document.createElement('canvas');
@@ -219,6 +268,17 @@ function thumbnail(f){
  ctx.putImageData(f.data,0,0);thumb.getContext('2d').drawImage($('screen'),0,0,thumb.width,thumb.height);
  const check=f.check=document.createElement('input');check.type='checkbox';check.ariaLabel='Selecionar quadro '+f.id;
  const caption=document.createElement('div');tile.append(thumb,check,caption);
+ f.caption=caption;
+ const label=document.createElement('label');
+ const field=f.field=document.createElement('input');
+ field.type='number';field.min=20;field.max=655350;field.step=10;field.className='duration';
+ field.ariaLabel='Duração do quadro '+f.id+' em milissegundos';
+ field.title='Duração original de '+f.original+' ms';
+ label.append(field,'ms');tile.append(label);
+ label.onclick=e=>e.stopPropagation();
+ field.onfocus=()=>{pause();display(shown.indexOf(f),false)};
+ field.onchange=()=>applyTimes(field.value,f);
+ field.onkeydown=e=>{if(e.key==='Enter')field.blur()};
  tile.onclick=e=>{
   pause();
   if(e.shiftKey&&anchor&&shown.includes(anchor)){
@@ -245,8 +305,8 @@ function compare(){
   f.keep=!ref||changed*100>=min*f.pixels.length;
   if(f.keep)distinct.push(f);
   const percent=ref?(changed*100/f.pixels.length).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%':'Base';
-  f.tile.lastChild.innerHTML='#'+f.id+'<span>'+percent+'</span>';
-  f.tile.title=f.delay+' ms'+(ref?' · Comparado ao quadro '+ref.id:'');
+  f.caption.innerHTML='#'+f.id+'<span>'+percent+'</span>';
+  f.tile.title=ref?'Comparado ao quadro '+ref.id:'Quadro de referência';
  }
 }
 function render(id=shown[position]?.id||1){
@@ -259,7 +319,7 @@ function render(id=shown[position]?.id||1){
  $('play').disabled=$('prev').disabled=$('next').disabled=shown.length<2;
  $('result').value=distinct.length+' diferentes · '+(frames.length-distinct.length)+' semelhantes';
  $('similar').disabled=distinct.length===frames.length;
- $('info').textContent=ctx.canvas.width+' × '+ctx.canvas.height+' px · '+frames.length+' quadros · '+(frames.reduce((s,f)=>s+f.delay,0)/1000).toLocaleString('pt-BR')+' s';
+ updateTimes();
  selection();display(shown.findLastIndex(f=>f.id<=id));
 }
 function mode(value){
@@ -281,13 +341,14 @@ $('similar').onclick=()=>{
 $('clear').onclick=()=>{selected.clear();anchor=null;selection()};
 $('remove').onclick=()=>{
  if(!selected.size||selected.size===frames.length)return;
- history.push({frames,id:shown[position].id});dirty=true;
+ checkpoint();
  frames=frames.filter(f=>!selected.has(f));selected.clear();anchor=null;
  compare();render();
 };
 $('undo').onclick=()=>{
  const last=history.pop();if(!last)return;
- frames=last.frames;dirty=!!history.length&&frames!==saved;selected.clear();anchor=null;compare();render(last.id);
+ frames=last.frames;frames.forEach((f,i)=>f.delay=last.delays[i]);
+ dirty=!!history.length&&history.at(-1)!==saved;selected.clear();anchor=null;compare();render(last.id);
 };
 $('play').onclick=toggle;$('prev').onclick=()=>jump(position-1);$('next').onclick=()=>jump(position+1);
 $('seek').oninput=e=>jump(+e.target.value);
@@ -354,7 +415,7 @@ async function loadFile(file,demo=false){
     }
     c.clearRect(0,0,canvas.width,canvas.height);c.drawImage(image,0,0);
     const data=c.getImageData(0,0,canvas.width,canvas.height);
-    list.push({data,id:i+1,delay:delays[i],pixels:new Uint32Array(data.data.buffer)});
+    list.push({data,id:i+1,delay:delays[i],original:delays[i],pixels:new Uint32Array(data.data.buffer)});
    }finally{image.close()}
    if(i%20===0)message('Lendo quadro '+(i+1)+' de '+n+'…',true);
   }
@@ -404,22 +465,22 @@ $('save').onclick=async()=>{
  pause();lock(true);
  try{
   const gif=GIFEncoder();
-  const needsAlpha=frames.some(f=>f.pixels.includes(0));
-  for(const [i,f] of frames.entries()){
-   if(i%5===0){message('Salvando quadro '+(i+1)+' de '+frames.length+'…',true);await breathe()}
+  const needsAlpha=shown.some(f=>f.pixels.includes(0));
+  for(const [i,f] of shown.entries()){
+   if(i%5===0){message('Salvando quadro '+(i+1)+' de '+shown.length+'…',true);await breathe()}
    const {indices,palette,transparent}=indexed(f,needsAlpha);
    gif.writeFrame(indices,f.data.width,f.data.height,{palette,transparent,dispose:2,delay:f.delay,repeat});
   }
   gif.finish();
   const a=document.createElement('a');
-  a.download=$('name').textContent.replace(/\.gif(  ·  Exemplo)?$/i,'')+'-editado.gif';
+  a.download=$('name').textContent.replace(/\.gif(  ·  Exemplo)?$/i,'')+(filtered?'-diferentes':'-editado')+'.gif';
   if(window.fotograma){
    if(!await window.fotograma.save(a.download,gif.bytesView())){message('Salvamento cancelado.');return}
-   saved=frames;dirty=false;window.fotograma.dirty(false);message('GIF salvo.');return;
+   saved=history.at(-1);dirty=false;window.fotograma.dirty(false);message('GIF salvo.');return;
   }
   a.href=URL.createObjectURL(new Blob([gif.bytesView()],{type:'image/gif'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-  saved=frames;dirty=false;message('Download iniciado com '+frames.length+' quadro(s).');
+  saved=history.at(-1);dirty=false;message('Download iniciado com '+shown.length+' quadro(s).');
  }catch{message('Falha ao gerar o GIF. As edições continuam disponíveis.')}
  finally{lock(false)}
 };
