@@ -80,7 +80,7 @@ function lock(on) {
   document.querySelector("main").inert = on;
   $("open").disabled = on;
   $("record").disabled = on;
-  $("save").disabled = on || !shown.length;
+  $("copy").disabled = $("save").disabled = on || !shown.length;
 }
 function pause() {
   clearTimeout(timer);
@@ -146,7 +146,7 @@ function selection() {
       ? t("Mantenha pelo menos um quadro")
       : t("Excluir selecionados (Delete)");
   $("undo").disabled = !history.length;
-  $("save").disabled = busy || !shown.length;
+  $("copy").disabled = $("save").disabled = busy || !shown.length;
 }
 function checkpoint() {
   pause();
@@ -396,6 +396,17 @@ document.onkeydown = (e) => {
     return;
   }
   if (busy || !frames.length || e.target.matches("input,select")) return;
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    !e.altKey &&
+    !e.shiftKey &&
+    e.key.toLowerCase() === "c" &&
+    window.getSelection().isCollapsed
+  ) {
+    e.preventDefault();
+    if (!e.repeat) $("copy").click();
+    return;
+  }
   if (e.code === "Space") {
     e.preventDefault();
     if (!e.repeat) toggle();
@@ -607,6 +618,47 @@ if (!window.fotograma)
     }
   };
 
+async function copyBrowserGif() {
+  // Start the clipboard write during the click, even if encoding is still pending.
+  const native = ClipboardItem.supports?.("image/gif") === true;
+  const type = native ? "image/gif" : "text/html";
+  const content = prepared.save().then((bytes) => {
+    const gif = new Blob([bytes], { type: "image/gif" });
+    if (native) return gif;
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error);
+      reader.onload = () =>
+        resolve(
+          new Blob(['<img src="' + reader.result + '" alt="GIF">'], { type }),
+        );
+      reader.readAsDataURL(gif);
+    });
+  });
+  await navigator.clipboard.write([new ClipboardItem({ [type]: content })]);
+  return native;
+}
+$("copy").onclick = async () => {
+  lock(true);
+  try {
+    refreshExport();
+    message(t("Copiando GIF…"), true);
+    let native = true;
+    if (window.fotograma) await window.fotograma.copy(await prepared.save());
+    else native = await copyBrowserGif();
+    message(
+      native
+        ? t("GIF copiado. Cole com Ctrl+V.")
+        : t(
+            "GIF copiado como HTML. Se o destino não aceitar a animação, use Salvar GIF.",
+          ),
+    );
+  } catch {
+    message(t("Não foi possível copiar. Tente novamente ou use Salvar GIF."));
+  } finally {
+    lock(false);
+  }
+};
 $("save").onclick = async () => {
   pause();
   lock(true);

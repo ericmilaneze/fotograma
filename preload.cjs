@@ -18,5 +18,6 @@ contextBridge.exposeInMainWorld("fotograma", {
   language: (value) => ipcRenderer.send("language", value),
   initial: () => ipcRenderer.invoke("initial"),
   save: (name, bytes) => ipcRenderer.invoke("save", name, bytes),
+  copy: (bytes) => ipcRenderer.invoke("copy-gif", bytes),
   dirty: (value) => ipcRenderer.send("dirty", value),
 });

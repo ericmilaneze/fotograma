@@ -11,6 +11,7 @@ const {
 } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { copyGif } = require("./clipboard.cjs");
 const { pathToFileURL } = require("node:url");
 const home = pathToFileURL(path.join(__dirname, "Fotograma.html")).href;
 const input = process.argv
@@ -225,13 +226,20 @@ ipcMain.on("language", (event, value) => {
 ipcMain.on("dirty", (event, value) => {
   if (trusted(event)) dirty = !!value;
 });
-ipcMain.handle("save", async (event, name, data) => {
+function validateGif(event, data) {
   if (
     !trusted(event) ||
     !(data instanceof Uint8Array) ||
     Buffer.from(data.subarray(0, 6)).toString() !== "GIF89a"
   )
     throw Error();
+}
+ipcMain.handle("copy-gif", async (event, data) => {
+  validateGif(event, data);
+  await copyGif(app.getPath("temp"), data);
+});
+ipcMain.handle("save", async (event, name, data) => {
+  validateGif(event, data);
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: english ? "Save edited GIF" : "Salvar GIF editado",
     defaultPath: path.join(

@@ -31,6 +31,14 @@ The floating toolbar appears when the first frame is captured. Its timer and the
 
 The selected source is shared locally from preview until you finish or cancel. Only the cropped frames enter the editor. Recording is silent. The preview estimates when memory limits may reduce the frame rate. For long takes, Fotograma keeps every other frame and halves the sampling rate each time it reaches 150 million pixels or 1,200 frames. Playback keeps the elapsed time, but brief movements can disappear. Keep the source window open and at the same size. If the capture dimensions change, recording stops.
 
+## Copy an animated GIF
+
+Click **Copy GIF** or press **Ctrl+C** in the editor, then paste with **Ctrl+V**. The clipboard uses the same visible frames, timing and palette as **Save GIF**. Copying keeps unsaved edits marked as unsaved. Text selections and input fields keep their usual keyboard shortcuts.
+
+On Windows, Fotograma uses Windows PowerShell and Windows Forms to place a file and an `image/gif` stream on the clipboard. Paste into File Explorer or an app that accepts file attachments. The file lives in `%TEMP%\Fotograma-Clipboard` so it can still be pasted after closing the app. Each successful copy removes the previous file from that session and cleans up Fotograma copies older than 24 hours.
+
+The browser edition uses the Clipboard API. If native GIF copying is unavailable, it copies HTML with an embedded GIF. Some destinations ignore embedded images or show only a still frame. In that case, use **Save GIF** and attach the file.
+
 ## Check the file size before saving
 
 Look below **Save GIF** after opening a file or finishing a recording. **Estimate** projects the final size from the frames encoded so far. It can change if later frames contain more or less detail. **Size** appears once the GIF is ready. Hover over the size to see the exact number of bytes. Small files may go straight to the final size.
@@ -82,7 +90,7 @@ The Windows workflow tests changes on pushes and pull requests. A manual run als
 
 ## Tests
 
-Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `npm ci` from the project directory after cloning. Run `npm run test:all` to rebuild the HTML and run all five suites. Each prints an `OK` line on success.
+Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `npm ci` from the project directory after cloning. Run `npm run test:all` to rebuild the HTML and run all six suites. Each prints an `OK` line on success.
 
 To run one suite, run `npm run build` first, then choose a command below.
 
@@ -91,6 +99,9 @@ To run one suite, run `npm run build` first, then choose a command below.
 - `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, moving, resizing from edges and corners, confirmation, reopening, Esc, the cropped pixels, toolbar placement, Windows capture exclusion via `GetWindowDisplayAffinity`, pause timing, resuming, manual stop and cleanup without recording your desktop.
 - `node test-browser.cjs` uses synthetic video in Edge to check preview scaling, dragging against the capture boundaries, corner resizing, resetting the crop, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
 - `node test-settings.cjs` records a synthetic gradient in Edge. It checks defaults, resolution presets and the frame rate warning, observes the estimate and compares the final byte count with the download. It also reads the exported GIF's dimensions, frame count, delays and color tables.
+- `node test-copy.cjs` checks the Windows file and GIF stream, keyboard shortcut, temporary file cleanup, browser payload, permission errors and unsaved edits. It compares copied data with the saved GIF and intercepts the final clipboard write to preserve your clipboard. Pass `release/win-unpacked/Fotograma.exe` as an argument to test the packaged app.
+
+To check actual pasting on Windows, open `sample.gif`, choose **Distinct**, click **Copy GIF**, paste into an empty folder in File Explorer and reopen the pasted file in Fotograma. Verify that all three distinct frames play.
 
 To check the packaged editor, run `npm run dist` followed by `node test-desktop.cjs release/win-unpacked/Fotograma.exe` and `node test-area.cjs release/win-unpacked/Fotograma.exe`.
 
