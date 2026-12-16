@@ -1,4 +1,10 @@
-const { app, BrowserWindow, ipcMain, dialog } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  desktopCapturer,
+} = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -18,6 +24,33 @@ function trusted(event) {
   );
 }
 
+let sources = [],
+  chosen;
+ipcMain.handle("sources", async (event) => {
+  if (!trusted(event)) return [];
+  const list = await desktopCapturer.getSources({
+    types: ["screen", "window"],
+    thumbnailSize: { width: 240, height: 140 },
+  });
+  sources = list.filter((source) => source.id !== win.getMediaSourceId());
+  return sources.map(({ id, name, thumbnail }) => ({
+    id,
+    name,
+    preview: thumbnail.toDataURL(),
+  }));
+});
+ipcMain.handle("choose", (event, id) => {
+  if (!trusted(event)) return false;
+  chosen = sources.find((source) => source.id === id);
+  sources = [];
+  return !!chosen;
+});
+ipcMain.on("capture-hidden", (event, hide) => {
+  if (!trusted(event)) return;
+  win.webContents.setBackgroundThrottling(!hide);
+  if (hide) win.minimize();
+  else if (win.isMinimized()) win.restore();
+});
 ipcMain.handle("initial", async (event) => {
   if (!trusted(event) || !input) return null;
   try {
@@ -79,8 +112,29 @@ app.whenReady().then(() => {
   win.removeMenu();
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
-  win.webContents.session.setPermissionRequestHandler((_w, _p, callback) =>
-    callback(false),
+  win.webContents.session.setDisplayMediaRequestHandler((request, callback) => {
+    const source = chosen;
+    chosen = undefined;
+    if (
+      source &&
+      request.userGesture &&
+      request.videoRequested &&
+      !request.audioRequested &&
+      request.frame === win.webContents.mainFrame &&
+      request.frame.url === home
+    ) {
+      callback({ video: source });
+    } else callback({});
+  });
+  win.webContents.session.setPermissionRequestHandler(
+    (contents, permission, callback, details) =>
+      callback(
+        permission === "display-capture" &&
+          !!chosen &&
+          contents === win.webContents &&
+          details.isMainFrame &&
+          contents.getURL() === home,
+      ),
   );
   win.on("close", (e) => {
     if (

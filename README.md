@@ -13,6 +13,15 @@ Choose a file from [Releases](https://github.com/ericmilaneze/fotograma/releases
 
 Launch without a file to try the sailboat example. Use the language menu in the header to switch between **EN** and **PT-BR**.
 
+## Record a screen or window
+
+1. Click **Record screen** and choose a screen or a window. In Chrome or Edge, use the browser's sharing picker.
+2. Drag across the still preview to select a rectangle. **Full area** resets the selection. The dimensions show the GIF output size.
+3. Choose 3, 5, 10 or 15 seconds and click **Start recording**. You have two seconds to switch to the content. The Windows app minimizes automatically. In a browser, move the editor outside the recorded area.
+4. Wait for the timer or return to the editor and click **Stop and edit**. Review the frames and click **Save GIF**. Cancel or press Esc in the recording dialog to discard the take.
+
+The selected source is shared locally from preview until you finish or cancel. Only the cropped frames enter the editor. Recording is silent and targets 10 frames per second. Large selections scale down proportionally to fit 1280 × 720. Keep the source window open and at the same size. If the capture dimensions change, recording stops.
+
 ## Trim a GIF without deleting frames
 
 1. Open a GIF and choose **Distinct**.
@@ -40,12 +49,25 @@ npm start
 ```
 
 - `npm run build` bundles the HTML template, CSS, JavaScript, sample and GIF encoder into `Fotograma.html`.
-- `npm test` launches Electron with Playwright, edits a sample GIF and reopens exported files. A graphical desktop is required.
 - `npm run dist` builds the Windows x64 portable executable at `release/Fotograma.exe`. Run it on Windows with the previous executable closed.
 
 Edit the files in `src/`. The generated HTML is overwritten on each build. The Electron entry point is `main.cjs` and `preload.cjs` exposes the desktop functions to the editor.
 
 The Windows workflow tests changes on pushes and pull requests. A manual run also builds and tests the packaged app and uploads the two files as a workflow artifact. Publishing a release is manual.
+
+## Tests
+
+Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `npm ci` from the project directory after cloning. Run `npm run test:all` to rebuild the HTML and run all three suites. Each prints an `OK` line on success.
+
+To run one suite, run `npm run build` first, then choose a command below.
+
+- `node test-desktop.cjs` checks opening, zoom, filtering, frame selection, editing, export and reopening. The shortcut `npm test` also rebuilds the HTML.
+- `node test-record.cjs` captures a two-color Electron window, checks cancellation, crops the red region, waits for automatic stop and verifies the saved GIF's dimensions and color.
+- `node test-browser.cjs` uses synthetic video in Edge to check scaling, early stop and stream cleanup without sharing the desktop.
+
+To check the packaged editor, run `npm run dist` followed by `node test-desktop.cjs release/win-unpacked/Fotograma.exe`.
+
+To check screen selection manually, display a moving sample on a screen without sensitive content. Choose **Record screen**, select that screen, drag around the sample and start a three-second recording. Verify that the editor shows only the selected region, that the sample moves during playback and that the reopened GIF matches the preview.
 
 ## License
 

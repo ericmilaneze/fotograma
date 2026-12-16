@@ -1,6 +1,7 @@
 import { GIFEncoder, quantize, applyPalette } from "gifenc";
 import { t, locale, initializeLanguage } from "./i18n.js";
 import sample from "./sailboat.gif";
+import { record } from "./record.js";
 let filename = "",
   example = false;
 const $ = (id) => document.getElementById(id);
@@ -78,6 +79,7 @@ function lock(on) {
   $("language").disabled = on;
   document.querySelector("main").inert = on;
   $("open").disabled = on;
+  $("record").disabled = on;
   $("save").disabled = on || !shown.length;
 }
 function pause() {
@@ -375,7 +377,7 @@ $("undo").onclick = () => {
   if (!last) return;
   frames = last.frames;
   frames.forEach((f, i) => (f.delay = last.delays[i]));
-  dirty = !!history.length && history.at(-1) !== saved;
+  dirty = history.at(-1) !== saved;
   selected.clear();
   anchor = null;
   compare();
@@ -441,6 +443,44 @@ function metadata(bytes) {
   return { delays, loops };
 }
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
+function openFrames(list, name, loops, demo, unsaved) {
+  ctx.canvas.width = list[0].data.width;
+  ctx.canvas.height = list[0].data.height;
+  frames = list;
+  saved = unsaved ? null : undefined;
+  repeat = loops;
+  dirty = unsaved;
+  history = [];
+  selected.clear();
+  anchor = null;
+  filtered = false;
+  filename = name;
+  example = demo;
+  updateName();
+  $("screen").style.imageRendering = demo ? "pixelated" : "auto";
+  $("range").value = $("limit").value = 4;
+  frames.forEach(thumbnail);
+  compare();
+  render(1);
+  message("", true);
+}
+$("record").onclick = async () => {
+  if (
+    busy ||
+    (dirty && !confirm(t("Substituir as alterações não salvas pela gravação?")))
+  )
+    return;
+  pause();
+  lock(true);
+  try {
+    const list = await record();
+    if (list?.length) openFrames(list, t("Gravação.gif"), 0, false, true);
+  } catch (error) {
+    message(error.message);
+  } finally {
+    lock(false);
+  }
+};
 async function loadFile(file, demo = false) {
   if (
     !file ||
@@ -503,25 +543,7 @@ async function loadFile(file, demo = false) {
       if (i % 20 === 0)
         message(t("Lendo quadro ") + (i + 1) + t(" de ") + n + "…", true);
     }
-    ctx.canvas.width = canvas.width;
-    ctx.canvas.height = canvas.height;
-    frames = list;
-    saved = null;
-    repeat = loops;
-    dirty = false;
-    history = [];
-    selected.clear();
-    anchor = null;
-    filtered = false;
-    filename = file.name;
-    example = demo;
-    updateName();
-    $("screen").style.imageRendering = demo ? "pixelated" : "auto";
-    $("range").value = $("limit").value = 4;
-    frames.forEach(thumbnail);
-    compare();
-    render(1);
-    message("", true);
+    openFrames(list, file.name, loops, demo, false);
   } catch (error) {
     message(
       error instanceof DOMException

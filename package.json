@@ -10,6 +10,7 @@
     "start": "electron .",
     "dist": "electron-builder --win portable --x64",
     "test": "node test-desktop.cjs",
+    "test:all": "npm test && node test-record.cjs && node test-browser.cjs",
     "build": "node build.cjs",
     "pretest": "npm run build",
     "prestart": "npm run build",
