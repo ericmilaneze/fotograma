@@ -73,11 +73,23 @@ function inspect(bytes, colors) {
     await page.waitForSelector("#rateHint",{state:"hidden"});
     await page.selectOption("#quality","64");
     await page.selectOption("#fps","5");
+    await page.evaluate(() => {
+      const label = document.getElementById("exportSize");
+      window.sizeLabels = [];
+      new MutationObserver(() => window.sizeLabels.push(label.value))
+        .observe(label, {subtree:true, childList:true, characterData:true});
+    });
     await page.click("#startCapture");
     await page.waitForSelector("#name:text('Recording.gif')");
+    await page.waitForSelector('#exportSize[title$=" bytes"]');
+    const labels = await page.evaluate(() => window.sizeLabels);
+    assert(labels.some(label => /^Estimate: [\d.,]+ KB$/.test(label)), labels.join(", "));
+    const expectedSize=Number((await page.getAttribute("#exportSize","title")).replace(/\D/g,""));
+    assert.match(await page.innerText("#exportSize"),/^Size: [\d.,]+ KB$/);
     const download=page.waitForEvent("download");
     await page.click("#save");
     const bytes=await readFile(await (await download).path());
+    assert.equal(bytes.length,expectedSize);
     assert.equal(bytes.readUInt16LE(6),640);
     assert.equal(bytes.readUInt16LE(8),360);
     const {frames,duration}=inspect(bytes,64);

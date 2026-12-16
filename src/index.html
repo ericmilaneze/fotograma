@@ -8,7 +8,10 @@
 <input id="file" type="file" accept="image/gif,.gif" hidden>
 <select class="push" id="language" aria-label="Idioma"><option value="pt-BR">PT-BR</option><option value="en">EN</option></select><button id="open"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v3M3 19l3-8h17l-3 8Z"/></svg>Abrir GIF</button>
 <button id="record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" fill="#ff736b" stroke="none"/></svg>Gravar tela</button>
-<button id="save" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>Salvar GIF</button>
+<div class="export">
+ <button id="save" class="primary" aria-describedby="exportSize" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>Salvar GIF</button>
+ <output id="exportSize" aria-live="off"></output>
+</div>
 </header>
 <div id="status" role="status"></div>
 <main>

@@ -31,6 +31,12 @@ The floating toolbar appears when the first frame is captured. Its timer and the
 
 The selected source is shared locally from preview until you finish or cancel. Only the cropped frames enter the editor. Recording is silent. The preview estimates when memory limits may reduce the frame rate. For long takes, Fotograma keeps every other frame and halves the sampling rate each time it reaches 150 million pixels or 1,200 frames. Playback keeps the elapsed time, but brief movements can disappear. Keep the source window open and at the same size. If the capture dimensions change, recording stops.
 
+## Check the file size before saving
+
+Look below **Save GIF** after opening a file or finishing a recording. **Estimate** projects the final size from the frames encoded so far. It can change if later frames contain more or less detail. **Size** appears once the GIF is ready. Hover over the size to see the exact number of bytes. Small files may go straight to the final size.
+
+The editor prepares the GIF locally in the background using the visible frames and the recording's palette limit. Filtering, deleting or undoing changes updates the result. Changing only the frame delays normally leaves the file size unchanged. You can click **Save GIF** while the estimate is still updating. The app finishes the same export and writes the resulting bytes.
+
 ## Trim a GIF without deleting frames
 
 1. Open a GIF and choose **Distinct**.
@@ -80,11 +86,11 @@ Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `np
 
 To run one suite, run `npm run build` first, then choose a command below.
 
-- `node test-desktop.cjs` checks the displayed version against the package, opening, zoom, filtering, frame selection, editing, export and reopening. The shortcut `npm test` also rebuilds the HTML.
+- `node test-desktop.cjs` checks the displayed version against the package, opening, zoom, filtering, frame selection, editing, export and reopening. It compares the displayed byte count with the actual saved files after filtering and deleting frames. The shortcut `npm test` also rebuilds the HTML.
 - `node test-record.cjs` captures a two-color Electron window, checks cancellation, crops the red region, moves the toolbar over it and verifies every pixel of every exported frame after automatic stop. It also tests stopping from the toolbar during a pause.
 - `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, moving, resizing from edges and corners, confirmation, reopening, Esc, the cropped pixels, toolbar placement, Windows capture exclusion via `GetWindowDisplayAffinity`, pause timing, resuming, manual stop and cleanup without recording your desktop.
 - `node test-browser.cjs` uses synthetic video in Edge to check preview scaling, dragging against the capture boundaries, corner resizing, resetting the crop, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
-- `node test-settings.cjs` records a synthetic gradient in Edge. It checks defaults, resolution presets and the frame rate warning, then reads the exported GIF's dimensions, frame count, delays and color tables.
+- `node test-settings.cjs` records a synthetic gradient in Edge. It checks defaults, resolution presets and the frame rate warning, observes the estimate and compares the final byte count with the download. It also reads the exported GIF's dimensions, frame count, delays and color tables.
 
 To check the packaged editor, run `npm run dist` followed by `node test-desktop.cjs release/win-unpacked/Fotograma.exe` and `node test-area.cjs release/win-unpacked/Fotograma.exe`.
 

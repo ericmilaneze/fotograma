@@ -1,4 +1,4 @@
-import { GIFEncoder, quantize, applyPalette } from "gifenc";
+import { prepareExport } from "./export.js";
 import { t, locale, initializeLanguage } from "./i18n.js";
 import sample from "./sailboat.gif";
 import { record } from "./record.js";
@@ -204,6 +204,7 @@ function applyTimes(value, target = null) {
     checkpoint();
     for (const f of items) f.delay = next(f);
     selection();
+    refreshExport();
   }
   updateTimes();
 }
@@ -325,6 +326,7 @@ function render(id = shown[position]?.id || 1) {
     t(" semelhantes");
   $("similar").disabled = distinct.length === frames.length;
   updateTimes();
+  refreshExport();
   selection();
   display(shown.findLastIndex((f) => f.id <= id));
 }
@@ -442,8 +444,16 @@ function metadata(bytes) {
   }
   return { delays, loops };
 }
-const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
 let paletteLimit = 256;
+let prepared;
+function refreshExport() {
+  if (prepared?.matches(shown)) {
+    prepared.display();
+    return;
+  }
+  prepared?.cancel();
+  prepared = prepareExport(shown, repeat, paletteLimit);
+}
 function openFrames(list, name, loops, demo, unsaved, colors = 256) {
   paletteLimit = colors;
   ctx.canvas.width = list[0].data.width;
@@ -474,6 +484,9 @@ $("record").onclick = async () => {
     return;
   pause();
   lock(true);
+  // Free the previous export buffer and CPU while capturing new frames.
+  prepared?.cancel();
+  prepared = null;
   try {
     const capture = await record();
     if (capture)
@@ -488,6 +501,7 @@ $("record").onclick = async () => {
   } catch (error) {
     message(error.message);
   } finally {
+    if (!prepared && shown.length) refreshExport();
     lock(false);
   }
 };
@@ -593,68 +607,19 @@ if (!window.fotograma)
     }
   };
 
-// Fully composited frames may contain more than one GIF palette.
-function indexed(f, transparent) {
-  const rgba = f.data.data;
-  const palette = transparent ? [[0, 0, 0]] : [],
-    map = new Map();
-  const indices = new Uint8Array(f.pixels.length);
-  for (let i = 0; i < indices.length; i++) {
-    const key = f.pixels[i];
-    if (!key) continue;
-    if (!map.has(key)) {
-      if (palette.length === paletteLimit) {
-        const colors = quantize(
-          rgba,
-          transparent ? paletteLimit - 1 : paletteLimit,
-        );
-        const approx = applyPalette(rgba, colors);
-        if (transparent) {
-          colors.unshift([0, 0, 0]);
-          for (let j = 0; j < approx.length; j++)
-            approx[j] = f.pixels[j] ? approx[j] + 1 : 0;
-        }
-        return { indices: approx, palette: colors, transparent };
-      }
-      map.set(key, palette.length);
-      palette.push(Array.from(rgba.subarray(4 * i, 4 * i + 3)));
-    }
-    indices[i] = map.get(key);
-  }
-  if (palette.length === 1) palette.push([0, 0, 0]);
-  return { indices, palette, transparent };
-}
 $("save").onclick = async () => {
   pause();
   lock(true);
   try {
-    const gif = GIFEncoder();
-    const needsAlpha = shown.some((f) => f.pixels.includes(0));
-    for (const [i, f] of shown.entries()) {
-      if (i % 5 === 0) {
-        message(
-          t("Salvando quadro ") + (i + 1) + t(" de ") + shown.length + "…",
-          true,
-        );
-        await breathe();
-      }
-      const { indices, palette, transparent } = indexed(f, needsAlpha);
-      gif.writeFrame(indices, f.data.width, f.data.height, {
-        palette,
-        transparent,
-        dispose: 2,
-        delay: f.delay,
-        repeat,
-      });
-    }
-    gif.finish();
+    refreshExport();
+    const bytes = await prepared.save(message);
     const a = document.createElement("a");
     a.download =
       filename.replace(/\.gif$/i, "") +
       (filtered ? t("-diferentes") : t("-editado")) +
       ".gif";
     if (window.fotograma) {
-      if (!(await window.fotograma.save(a.download, gif.bytesView()))) {
+      if (!(await window.fotograma.save(a.download, bytes))) {
         message(t("Salvamento cancelado."));
         return;
       }
@@ -664,9 +629,7 @@ $("save").onclick = async () => {
       message(t("GIF salvo."));
       return;
     }
-    a.href = URL.createObjectURL(
-      new Blob([gif.bytesView()], { type: "image/gif" }),
-    );
+    a.href = URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     saved = history.at(-1);

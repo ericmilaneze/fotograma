@@ -45,6 +45,17 @@ header > svg {
   height: 32px;
   color: var(--lime);
 }
+.export {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+#exportSize {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  min-height: 16px;
+}
 .push {
   margin-left: auto;
 }
