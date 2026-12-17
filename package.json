@@ -1,7 +1,7 @@
 {
   "name": "fotograma",
   "productName": "Fotograma",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Offline GIF viewer and frame editor for Windows and the browser",
   "author": "Eric Milaneze",
   "private": true,
