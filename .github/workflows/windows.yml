@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -21,16 +23,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check release version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ($env:TAG -cne "v$((Get-Content package.json -Raw | ConvertFrom-Json).version)") {
+            throw "Release tag does not match package.json"
+          }
       - run: npm test
       - run: node test-annotations.cjs
       - name: Package portable app
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
         run: npm run dist -- --publish never
       - name: Test packaged app
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
         run: node test-desktop.cjs release/win-unpacked/Fotograma.exe
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
         with:
           name: Fotograma-Windows-and-browser
           if-no-files-found: error
@@ -38,3 +48,27 @@ jobs:
           path: |
             Fotograma.html
             release/Fotograma.exe
+
+  release-assets:
+    if: github.event_name == 'release'
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Fotograma-Windows-and-browser
+      - name: Attach missing downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $assets = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE) { throw "Could not list release assets" }
+          foreach ($path in 'Fotograma.html', 'release/Fotograma.exe') {
+            if ($assets -cnotcontains (Split-Path $path -Leaf)) {
+              gh release upload $env:TAG $path --repo $env:GITHUB_REPOSITORY
+              if ($LASTEXITCODE) { throw "Could not upload $path" }
+            }
+          }
