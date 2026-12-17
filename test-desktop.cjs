@@ -9,7 +9,8 @@ fs.copyFileSync('sample.gif',input);
  const packaged=process.argv[2];
  const app=await _electron.launch({
   executablePath:packaged?path.resolve(packaged):require('electron'),
-  args:packaged?[input]:['.',input],timeout:25000
+  args:packaged?[input]:['.',input],
+  timeout:process.env.CI === 'true' ? 60_000 : 25_000
  });
  try{
   const p=await app.firstWindow();
