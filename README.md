@@ -51,14 +51,14 @@ The browser edition uses the Clipboard API. If native GIF copying is unavailable
 
 ## Check the file size before saving
 
-Look below **Save GIF** after opening a file or finishing a recording. **Estimate** projects the final size from the frames encoded so far. It can change if later frames contain more or less detail. **Size** appears once the GIF is ready. Hover over the size to see the exact number of bytes. Small files may go straight to the final size.
+The **Save GIF** button shows **…** while the editor starts calculating the file size. A leading **~** marks an estimate based on the frames encoded so far. It disappears when the final size is ready. Hover over the size to see the exact number of bytes. Small files may go straight to the final size.
 
 The editor prepares the GIF locally in the background using the visible frames and the recording's palette limit. Filtering, deleting or undoing changes updates the result. Changing only the frame delays normally leaves the file size unchanged. You can click **Save GIF** while the estimate is still updating. The app finishes the same export and writes the resulting bytes.
 
 ## Trim a GIF without deleting frames
 
 1. Open a GIF and choose **Distinct**.
-2. Set **Minimum difference**. The default is 4%. Watch the frame count next to **Save GIF**.
+2. Set **Minimum difference**. The default is 4%. Watch the frame count below the filename.
 3. Click **Save GIF** to export the visible frames. Switch back to **All** to see every remaining frame.
 
 The first frame always stays. Fotograma compares each subsequent frame with the last one it kept. It counts pixels whose color or transparency changed and divides by the total pixel count. At 4%, a 100 × 100 image needs at least 400 changed pixels. Gradual movement can accumulate across skipped frames.
@@ -104,11 +104,11 @@ Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `np
 
 To run one suite, run `npm run build` first, then choose a command below.
 
-- `node test-desktop.cjs` checks the displayed version against the package, opening, zoom, filtering, frame selection, editing, export and reopening. It compares the displayed byte count with the actual saved files after filtering and deleting frames. The shortcut `npm test` also rebuilds the HTML.
+- `node test-desktop.cjs` checks the displayed version against the package, opening, zoom, filtering, frame selection, editing, export and reopening. It checks that **Save GIF** aligns with **Copy GIF**, verifies the button label in both languages and compares the displayed byte count with the actual saved files after filtering and deleting frames. The shortcut `npm test` also rebuilds the HTML.
 - `node test-record.cjs` captures a two-color Electron window, checks cancellation, crops the red region, moves the toolbar over it and verifies every pixel of every exported frame after automatic stop. It also tests stopping from the toolbar during a pause.
 - `node test-area.cjs` opens the real screen overlay, uses a synthetic video source and invokes the registered shortcut callback. It checks reverse dragging, moving, resizing from edges and corners, confirmation, reopening, Esc, the cropped pixels, toolbar placement, Windows capture exclusion via `GetWindowDisplayAffinity`, pause timing, resuming, manual stop and cleanup without recording your desktop.
 - `node test-browser.cjs` uses synthetic video in Edge to check preview scaling, dragging against the capture boundaries, corner resizing, resetting the crop, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
-- `node test-settings.cjs` records a synthetic gradient in Edge. It checks defaults, resolution presets and the frame rate warning, observes the estimate and compares the final byte count with the download. It also reads the exported GIF's dimensions, frame count, delays and color tables.
+- `node test-settings.cjs` records a synthetic gradient in Edge. It checks defaults, resolution presets and the frame rate warning. It verifies button alignment at 900 px, checks that the button width stays stable during estimation and compares the final byte count with the download. It also reads the exported GIF's dimensions, frame count, delays and color tables.
 - `node test-copy.cjs` checks the Windows file and GIF stream, keyboard shortcut, temporary file cleanup, browser payload, permission errors and unsaved edits. It compares copied data with the saved GIF and intercepts the final clipboard write to preserve your clipboard. Pass `release/win-unpacked/Fotograma.exe` as an argument to test the packaged app.
 
 - `node test-annotations.cjs` draws all five annotation types in Edge, checks styling, moving, resizing, copying, deletion, undo and transparent thumbnails, compares the intercepted clipboard GIF and byte count with the download, then reopens it to verify the target frames.

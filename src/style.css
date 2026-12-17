@@ -45,16 +45,10 @@ header > svg {
   height: 32px;
   color: var(--lime);
 }
-.export {
-  display: grid;
-  gap: 4px;
-  text-align: center;
-}
-#exportSize {
-  color: var(--muted);
-  font-size: 12px;
+#save {
+  min-width: 196px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  min-height: 16px;
 }
 .push {
   margin-left: auto;
@@ -379,6 +373,17 @@ body.drag {
   #speed {
     margin-left: auto;
   }
+  article {
+    padding: 12px;
+  }
+  .wrap .push {
+    margin-left: 0;
+  }
+  #strip {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+}
+@media (max-width: 980px) {
   header {
     gap: 7px;
   }
@@ -391,14 +396,8 @@ body.drag {
   header button svg {
     display: none;
   }
-  article {
-    padding: 12px;
-  }
-  .wrap .push {
-    margin-left: 0;
-  }
-  #strip {
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  #save {
+    min-width: 158px;
   }
 }
 #screen,

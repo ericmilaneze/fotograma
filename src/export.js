@@ -33,16 +33,16 @@ export function prepareExport(frames, repeat, paletteLimit) {
   });
 
   function display() {
-    output.title = "";
     if (bytes) {
-      output.value = t("Tamanho: ") + formatSize(bytes.byteLength);
+      output.textContent = formatSize(bytes.byteLength);
       output.title = bytes.byteLength.toLocaleString(locale()) + " bytes";
-    } else if (failed) {
-      output.value = t("Tamanho indisponível");
+    } else if (estimate && !failed) {
+      const size = formatSize(estimate);
+      output.textContent = "~" + size;
+      output.title = t("Estimativa: ") + size;
     } else {
-      output.value = estimate
-        ? t("Estimativa: ") + formatSize(estimate)
-        : t("Calculando tamanho…");
+      output.textContent = failed ? "?" : "…";
+      output.title = failed ? t("Tamanho indisponível") : t("Calculando tamanho…");
     }
   }
   function cancel() {

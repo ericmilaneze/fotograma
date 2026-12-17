@@ -200,9 +200,6 @@ function updateTimes() {
     t(" quadros · ") +
     seconds.toLocaleString(locale()) +
     " s";
-  $("save").lastChild.textContent = filtered
-    ? t("Salvar GIF · ") + shown.length + t(" diferentes")
-    : t("Salvar GIF · ") + shown.length;
   $("save").title =
     t("Salvar ") + shown.length + t(" quadro(s) com as durações indicadas");
 }

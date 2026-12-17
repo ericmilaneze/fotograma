@@ -34,6 +34,9 @@ function inspect(bytes, colors) {
     page.setDefaultTimeout(12000);
     await page.goto(pathToFileURL(require("node:path").resolve("Fotograma.html")).href);
     await page.waitForSelector(".tile");
+    await page.selectOption("#language","pt-BR");
+    assert.equal((await page.locator("#save").boundingBox()).y,
+      (await page.locator("#copy").boundingBox()).y);
     await page.selectOption("#language","en");
     await page.evaluate(() => {
       navigator.mediaDevices.getDisplayMedia = async () => {
@@ -76,16 +79,22 @@ function inspect(bytes, colors) {
     await page.evaluate(() => {
       const label = document.getElementById("exportSize");
       window.sizeLabels = [];
-      new MutationObserver(() => window.sizeLabels.push(label.value))
+      window.saveWidths = new Set();
+      new MutationObserver(() => {
+        window.sizeLabels.push(label.textContent);
+        window.saveWidths.add(document.getElementById("save").offsetWidth);
+      })
         .observe(label, {subtree:true, childList:true, characterData:true});
     });
     await page.click("#startCapture");
     await page.waitForSelector("#name:text('Recording.gif')");
     await page.waitForSelector('#exportSize[title$=" bytes"]');
     const labels = await page.evaluate(() => window.sizeLabels);
-    assert(labels.some(label => /^Estimate: [\d.,]+ KB$/.test(label)), labels.join(", "));
+    assert.equal(await page.evaluate(() => window.saveWidths.size),1);
+    assert(labels.includes("…"), labels.join(", "));
+    assert(labels.some(label => /^~[\d.,]+ KB$/.test(label)), labels.join(", "));
     const expectedSize=Number((await page.getAttribute("#exportSize","title")).replace(/\D/g,""));
-    assert.match(await page.innerText("#exportSize"),/^Size: [\d.,]+ KB$/);
+    assert.match(await page.innerText("#save"),/^Save GIF · [\d.,]+ KB$/);
     const download=page.waitForEvent("download");
     await page.click("#save");
     const bytes=await readFile(await (await download).path());
