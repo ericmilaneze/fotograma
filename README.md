@@ -1,17 +1,33 @@
 # Fotograma
 
-Inspect an animated GIF one frame at a time, filter out near duplicates and adjust how long each frame stays on screen. Fotograma runs locally on Windows or in a browser. The interface is available in English and Brazilian Portuguese.
+Record a screen or window, or open an existing GIF. Remove near-duplicate frames, adjust timing and add arrows, shapes or text. Preview the file size, then copy the animation or save it as a GIF. Fotograma processes everything locally and supports English and Brazilian Portuguese.
 
-![A sailboat animation filtered from 32 frames to 8, with a longer pause on one frame](docs/demo.gif)
+**[Download Fotograma for Windows x64](https://github.com/ericmilaneze/fotograma/releases/latest/download/Fotograma.exe)** · [Release notes](https://github.com/ericmilaneze/fotograma/releases/latest) · [Build for the browser](#build-for-the-browser)
+
+![Fotograma showing the sailboat example with 32 frames, 14 distinct frames and a 97.8 KB export on the Save GIF button](docs/editor.png)
 
 ## Try it
 
-Choose a file from [Releases](https://github.com/ericmilaneze/fotograma/releases/latest).
+Open **Fotograma.exe** directly. The Windows app is portable and unsigned, so Windows may display a warning. To start with your own GIF, drop it onto the window or use **Open with** in File Explorer. Use the language menu in the header to switch between **EN** and **PT-BR**.
 
-- **Fotograma.exe** is a portable Windows x64 app. Open it directly, drop a GIF on it or choose it through **Open with** in File Explorer. The executable is unsigned.
-- **Fotograma.html** is a standalone page. Download it and open it in a recent version of Chrome or Edge. It works offline.
+To try the built-in sailboat example, launch Fotograma without a file.
 
-Launch without a file to try the sailboat example. Use the language menu in the header to switch between **EN** and **PT-BR**.
+1. Switch from **All** to **Distinct**. At the default 4% threshold, the example goes from 32 frames (3.2 seconds) to 14 (1.4 seconds). Check the frame count and duration below the filename.
+2. Click **Annotate**, select **Arrow**, drag on the first frame and press Esc to return to the editor.
+3. Check the size on **Save GIF**. Click it to save the 14 visible frames, or use **Copy GIF** to paste the animation into another app.
+
+[Record a screen](#record-a-screen-or-window) · [Annotate frames](#annotate-frames) · [Copy a GIF](#copy-an-animated-gif) · [Check file size](#check-the-file-size-before-saving) · [Filter frames](#trim-a-gif-without-deleting-frames) · [Edit timing](#edit-timing-and-playback)
+
+## Build for the browser
+
+Download **Source code (zip)** from the [latest release](https://github.com/ericmilaneze/fotograma/releases/latest) and extract it. With Node.js 24 and npm installed, run these commands in the extracted folder that contains `package.json`.
+
+```sh
+npm ci
+npm run build
+```
+
+Open the generated **Fotograma.html** in a recent version of Chrome or Edge. The page works offline and can be moved on its own.
 
 ## Record a screen or window
 
@@ -96,7 +112,7 @@ The header in both editions displays the version from `package.json`. For a new 
 
 Edit the files in `src/`. The generated HTML is overwritten on each build. The Electron entry point is `main.cjs` and `preload.cjs` exposes the desktop functions to the editor.
 
-The Windows workflow tests changes on pushes and pull requests. A manual run also builds and tests the packaged app and uploads the two files as a workflow artifact. Publishing a release is manual.
+The Windows workflow runs `npm test` and `node test-annotations.cjs` on pushes and pull requests. A manual run also builds and tests the packaged app and uploads `Fotograma.exe` and `Fotograma.html` as a workflow artifact. Publishing a release is manual.
 
 ## Tests
 
