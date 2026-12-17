@@ -1,4 +1,5 @@
 import { t, locale } from "./i18n.js";
+import { composite } from "./annotations.js";
 
 const output = document.getElementById("exportSize");
 const encoderURL = URL.createObjectURL(
@@ -17,6 +18,7 @@ function formatSize(bytes) {
 // into the worker, so the editor never clones an entire recording.
 export function prepareExport(frames, repeat, paletteLimit) {
   const delays = frames.map((f) => f.delay);
+  const marks = frames.map((f) => f.marks);
   let worker,
     timer,
     progress,
@@ -65,7 +67,7 @@ export function prepareExport(frames, repeat, paletteLimit) {
       );
     try {
       worker.postMessage({
-        data: frames[count].data,
+        data: composite(frames[count]),
         delay: delays[count],
         repeat,
         needsAlpha,
@@ -106,7 +108,10 @@ export function prepareExport(frames, repeat, paletteLimit) {
       return (
         !failed &&
         frames.length === list.length &&
-        frames.every((f, i) => f === list[i] && delays[i] === f.delay)
+        frames.every(
+          (f, i) =>
+            f === list[i] && delays[i] === f.delay && marks[i] === f.marks,
+        )
       );
     },
     cancel,

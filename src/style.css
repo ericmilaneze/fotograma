@@ -432,10 +432,50 @@ body.drag {
   background: repeating-conic-gradient(#202125 0 25%, #1b1c20 0 50%) 0 0/24px
     24px;
 }
-#large {
+#sheet {
   margin: auto;
   flex: none;
+  position: relative;
+  overflow: hidden;
+}
+#large {
+  display: block;
   cursor: zoom-out;
+}
+#tools:not([hidden]) + #viewport #large {
+  touch-action: none;
+  cursor: crosshair;
+}
+#toggleTools[aria-pressed="true"] {
+  color: var(--lime);
+  border-color: var(--lime);
+}
+#viewer #tools .row {
+  padding: 0 8px 10px;
+}
+#tools .tabs button {
+  padding: 0 10px;
+}
+#tools input {
+  width: 64px;
+}
+#tools #ink {
+  width: 36px;
+  height: 32px;
+  cursor: pointer;
+}
+#tools #captionText {
+  width: 150px;
+}
+#handles i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 11px;
+  height: 11px;
+  background: var(--lime);
+  border: 2px solid black;
+  box-shadow: 0 0 0 1px white;
+  pointer-events: none;
 }
 #zoomLabel {
   min-width: 48px;

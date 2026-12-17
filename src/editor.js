@@ -1,4 +1,5 @@
 import { prepareExport } from "./export.js";
+import { annotations, paint } from "./annotations.js";
 import { t, locale, initializeLanguage } from "./i18n.js";
 import sample from "./sailboat.gif";
 import { record } from "./record.js";
@@ -41,25 +42,47 @@ function resizeZoom(value) {
   viewport.scrollLeft = (viewport.scrollWidth - width) / 2;
   viewport.scrollTop = (viewport.scrollHeight - height) / 2;
 }
+const drawing = annotations({
+  current: () => shown[position],
+  targets: (all) =>
+    (all ? frames : [...selected]).filter((f) => f !== shown[position]),
+  canUndo: () => history.length > 0,
+  undo: () => $("undo").click(),
+  fit: () => {
+    if (autoFit) resizeZoom();
+  },
+  commit(changes) {
+    checkpoint(changes.map(([f]) => [f, f.marks]));
+    for (const [f, marks] of changes) {
+      f.marks = marks;
+      updateThumbnail(f);
+    }
+    paint(ctx, shown[position]);
+    selection();
+    refreshExport();
+  },
+});
 function drawZoom() {
   const f = shown[position];
-  large.getContext("2d").putImageData(f.data, 0, 0);
+  drawing.show();
   $("frameId").value = t("Quadro ") + f.id;
 }
-function enlarge() {
+function enlarge(edit = false) {
   if (!shown.length || busy || viewer.open) return;
   pause();
   large.width = ctx.canvas.width;
   large.height = ctx.canvas.height;
   viewer.showModal();
-  drawZoom();
+  drawing.enable(edit);
+  $("frameId").value = t("Quadro ") + shown[position].id;
   resizeZoom();
 }
-$("screen").onclick = enlarge;
+$("screen").onclick = () => enlarge();
+$("annotate").onclick = () => enlarge(true);
 $("screen").onkeydown = (e) => {
   if (e.key === "Enter") enlarge();
 };
-$("closeZoom").onclick = large.onclick = () => viewer.close();
+$("closeZoom").onclick = () => viewer.close();
 $("back").onclick = () => jump(position - 1);
 $("forward").onclick = () => jump(position + 1);
 $("plus").onclick = () => resizeZoom(zoom * 1.25);
@@ -93,7 +116,7 @@ function display(index, scroll = true) {
   position = (index + shown.length) % shown.length;
   const f = shown[position];
   if (!f) return;
-  ctx.putImageData(f.data, 0, 0);
+  paint(ctx, f);
   if (viewer.open) drawZoom();
   $("seek").value = position;
   $("counter").value = position + 1 + " / " + shown.length;
@@ -148,9 +171,10 @@ function selection() {
   $("undo").disabled = !history.length;
   $("copy").disabled = $("save").disabled = busy || !shown.length;
 }
-function checkpoint() {
+function checkpoint(annotations) {
   pause();
   history.push({
+    annotations,
     frames,
     id: shown[position].id,
     delays: frames.map((f) => f.delay),
@@ -223,10 +247,16 @@ function localizeFrame(f) {
   f.field.ariaLabel = t("Duração do quadro ") + f.id + t(" em milissegundos");
   f.field.title = t("Duração original de ") + f.original + " ms";
 }
+function updateThumbnail(f) {
+  paint(ctx, f);
+  const preview = f.thumb.getContext("2d");
+  preview.clearRect(0, 0, f.thumb.width, f.thumb.height);
+  preview.drawImage($("screen"), 0, 0, f.thumb.width, f.thumb.height);
+}
 function thumbnail(f) {
   const tile = (f.tile = document.createElement("div"));
   tile.className = "tile";
-  const thumb = document.createElement("canvas");
+  const thumb = (f.thumb = document.createElement("canvas"));
   thumb.width = Math.max(
     1,
     Math.round(280 * Math.min(1, f.data.width / f.data.height)),
@@ -235,10 +265,7 @@ function thumbnail(f) {
     1,
     Math.round(280 * Math.min(1, f.data.height / f.data.width)),
   );
-  ctx.putImageData(f.data, 0, 0);
-  thumb
-    .getContext("2d")
-    .drawImage($("screen"), 0, 0, thumb.width, thumb.height);
+  updateThumbnail(f);
   const check = (f.check = document.createElement("input"));
   check.type = "checkbox";
   const caption = document.createElement("div");
@@ -380,6 +407,16 @@ $("undo").onclick = () => {
   frames = last.frames;
   frames.forEach((f, i) => (f.delay = last.delays[i]));
   dirty = history.at(-1) !== saved;
+  if (last.annotations) {
+    for (const [f, marks] of last.annotations) {
+      f.marks = marks;
+      updateThumbnail(f);
+    }
+    selection();
+    refreshExport();
+    display(shown.findLastIndex((f) => f.id <= last.id));
+    return;
+  }
   selected.clear();
   anchor = null;
   compare();
@@ -391,6 +428,7 @@ $("next").onclick = () => jump(position + 1);
 $("seek").oninput = (e) => jump(+e.target.value);
 document.onkeydown = (e) => {
   if (viewer.open) {
+    if (drawing.key(e)) return;
     if (e.key === "ArrowLeft") jump(position - 1);
     if (e.key === "ArrowRight") jump(position + 1);
     return;

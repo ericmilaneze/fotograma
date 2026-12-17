@@ -31,6 +31,16 @@ The floating toolbar appears when the first frame is captured. Its timer and the
 
 The selected source is shared locally from preview until you finish or cancel. Only the cropped frames enter the editor. Recording is silent. The preview estimates when memory limits may reduce the frame rate. For long takes, Fotograma keeps every other frame and halves the sampling rate each time it reaches 150 million pixels or 1,200 frames. Playback keeps the elapsed time, but brief movements can disappear. Keep the source window open and at the same size. If the capture dimensions change, recording stops.
 
+## Annotate frames
+
+1. Choose **Annotate** under the preview or in the zoom viewer. Use the left and right arrows to find the frame.
+2. Choose a rectangle, circle, arrow or line, set **Color** and **Thickness**, then drag on the image. Circles fit inside the area you drag. For **Text**, click the image, type in the focused field and press Enter. **Font size** and stroke thickness use GIF pixels at any zoom.
+3. The editor switches to **Select and move** after drawing. Drag a shape to move it, pull a corner or endpoint to resize it, or change its settings in the toolbar. Drag the lower right text handle vertically to change font size. **Delete** removes the selected annotation. **Ctrl+Z** undoes one edit. Close the viewer with Esc.
+
+To mark a range, check the first thumbnail and Shift+click the last before opening **Annotate**. For separate frames, check each thumbnail. Draw or select one annotation and choose **Copy to selected**. The count excludes the current frame, which keeps the original. **Copy to all** also includes hidden frames. Undo reverses the whole copy in one step. Each copy can be edited independently. Copying the same annotation again updates its previous copies on the target frames.
+
+**Distinct** compares the original pixels. Choose **All** to include annotations on otherwise hidden frames. Annotations stay editable in the current session after saving. Reopening an exported GIF shows them as part of the image.
+
 ## Copy an animated GIF
 
 Click **Copy GIF** or press **Ctrl+C** in the editor, then paste with **Ctrl+V**. The clipboard uses the same visible frames, timing and palette as **Save GIF**. Copying keeps unsaved edits marked as unsaved. Text selections and input fields keep their usual keyboard shortcuts.
@@ -90,7 +100,7 @@ The Windows workflow tests changes on pushes and pull requests. A manual run als
 
 ## Tests
 
-Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `npm ci` from the project directory after cloning. Run `npm run test:all` to rebuild the HTML and run all six suites. Each prints an `OK` line on success.
+Use a graphical Windows desktop with Edge, Node.js 24 and npm installed. Run `npm ci` from the project directory after cloning. Run `npm run test:all` to rebuild the HTML and run all seven suites. Each prints an `OK` line on success.
 
 To run one suite, run `npm run build` first, then choose a command below.
 
@@ -100,6 +110,10 @@ To run one suite, run `npm run build` first, then choose a command below.
 - `node test-browser.cjs` uses synthetic video in Edge to check preview scaling, dragging against the capture boundaries, corner resizing, resetting the crop, early stop, stream cleanup and playback duration after more than 15 seconds of manual recording.
 - `node test-settings.cjs` records a synthetic gradient in Edge. It checks defaults, resolution presets and the frame rate warning, observes the estimate and compares the final byte count with the download. It also reads the exported GIF's dimensions, frame count, delays and color tables.
 - `node test-copy.cjs` checks the Windows file and GIF stream, keyboard shortcut, temporary file cleanup, browser payload, permission errors and unsaved edits. It compares copied data with the saved GIF and intercepts the final clipboard write to preserve your clipboard. Pass `release/win-unpacked/Fotograma.exe` as an argument to test the packaged app.
+
+- `node test-annotations.cjs` draws all five annotation types in Edge, checks styling, moving, resizing, copying, deletion, undo and transparent thumbnails, compares the intercepted clipboard GIF and byte count with the download, then reopens it to verify the target frames.
+
+To check annotations manually, open the sailboat example, select frames 1 through 3, annotate frame 3 with an arrow and copy it to the selection. Step through frames 1 through 4. Only the first three should show the arrow. Move its tip on frame 2, then undo. The three arrows should align again. Save and reopen the GIF to verify the same result without selection handles.
 
 To check actual pasting on Windows, open `sample.gif`, choose **Distinct**, click **Copy GIF**, paste into an empty folder in File Explorer and reopen the pasted file in Fotograma. Verify that all three distinct frames play.
 
